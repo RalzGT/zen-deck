@@ -493,6 +493,7 @@
             <button type="button" class="seg-btn" data-mail-source="outlook">Outlook</button>
           </div>
 
+          <div id="life-detected-bills" class="nested-glass-card hidden" style="margin-bottom:0.55rem;"></div>
           <ul id="gmail-list" class="glass-list"></ul>
         </article>
 
@@ -636,6 +637,7 @@
             <p id="fin-advisor-tip" class="muted-text" style="font-size: 0.8rem; margin-top: 0.35rem;">
               Registra tus cuentas y movimientos para recibir métricas.
             </p>
+            <div id="fin-rule-503020" style="margin-top:0.65rem; display:flex; flex-direction:column; gap:0.42rem;"></div>
           </div>
         </article>
 
@@ -734,6 +736,7 @@
             <ul id="fin-categories-manage-list" class="glass-list" style="max-height: 110px;"></ul>
           </div>
 
+          <div id="fin-quick-expense-bar" class="pill-group" style="margin-bottom:0.45rem; flex-wrap:wrap;"></div>
           <form id="fin-tx-form" class="glass-form">
             <div class="inline-form">
               <select id="fin-tx-type" style="max-width: 38%;">
@@ -1020,6 +1023,7 @@
           <button type="button" id="spin-roulette-btn" class="glass-btn primary hover-glass" style="width: 100%; justify-content: center;">
             Girar Ruleta
           </button>
+          <div id="roulette-streak-box" class="muted-text" style="font-size:0.75rem; margin-top:0.45rem;"></div>
         </article>
 
         <!-- WIDGET G3: TEMPORIZADOR DE SESIÓN -->
@@ -1047,6 +1051,7 @@
             <button type="button" class="icon-btn" data-add-timer-mins="30" title="Sumar 30 minutos">+30m</button>
             <button type="button" id="gaming-timer-reset-btn" class="icon-btn" title="Reiniciar">↺</button>
           </div>
+          <ul id="gaming-session-history" class="glass-list" style="max-height:110px; margin-top:0.5rem;"></ul>
         </article>
 
         <!-- WIDGET G4: TARJETAS DE CONFIGURACIÓN Y PARÁMETROS -->
@@ -1094,6 +1099,19 @@
 
           <div id="squad-result-box" class="squad-result-box muted-text">
             Escribe los nombres del grupo para armar equipos 2v2 / 3v3 o sortear quién crea la sala.
+          </div>
+          <div class="nested-glass-card" style="margin-top:0.65rem;">
+            <div class="bar-label-row" style="margin-bottom:0.45rem;">
+              <strong style="font-size:0.82rem;">Encuesta Rápida de Disponibilidad (Grupo)</strong>
+              <button type="button" id="copy-coop-poll-link-btn" class="glass-btn" style="padding:0.22rem 0.55rem; font-size:0.74rem;">Copiar Enlace Encuesta</button>
+            </div>
+            <form id="coop-poll-vote-form" class="inline-form" style="flex-wrap:wrap; margin-bottom:0.45rem;">
+              <input type="text" id="coop-voter-name" placeholder="Tu nombre (ej. Raul)" style="flex:1; min-width:110px;" required />
+              <input type="time" id="coop-voter-time" value="21:00" style="max-width:115px;" />
+              <input type="text" id="coop-voter-games" placeholder="Juegos listos hoy (ej. REPO, Peak, LoL)" style="flex:1.6; min-width:160px;" required />
+              <button type="submit" class="glass-btn primary">Confirmar</button>
+            </form>
+            <ul id="coop-poll-votes-list" class="glass-list" style="max-height:135px;"></ul>
           </div>
         </article>
       </div>
@@ -1496,8 +1514,60 @@
     </div>
   </div>
 
-  <script>
-    if ('serviceWorker' in navigator) {
+  <!-- MODAL: VISTA PREVIA DE CORREO + ACCIONES RÁPIDAS -->
+  <div id="mail-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Vista previa de correo">
+    <div class="glass-card modal-card" style="max-width:560px;">
+      <div class="widget-header">
+        <div class="header-title-group">
+          <span id="mail-preview-source" class="source-badge badge-gmail">gmail</span>
+          <h3 id="mail-preview-subject">Asunto del correo</h3>
+        </div>
+        <button type="button" id="close-mail-preview-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="muted-text" id="mail-preview-meta" style="font-size:0.78rem; margin-bottom:0.5rem;"></div>
+      <div id="mail-preview-bill-banner" class="nested-glass-card hidden" style="margin-bottom:0.55rem;"></div>
+      <div id="mail-preview-body" class="nested-glass-card" style="max-height:240px; overflow-y:auto; white-space:pre-wrap; font-size:0.83rem; line-height:1.45;"></div>
+      <div class="inline-form" style="flex-wrap:wrap; margin-top:0.75rem; justify-content:flex-end;">
+        <button type="button" id="mail-to-todo-btn" class="glass-btn">+ Tarea Pendiente</button>
+        <button type="button" id="mail-to-reminder-btn" class="glass-btn">+ Recordatorio (Mañana 9:00)</button>
+        <button type="button" id="mail-to-expense-btn" class="glass-btn primary">Registrar Gasto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTADOR CSV DE ESTADO DE CUENTA -->
+  <div id="fin-csv-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Importar estado de cuenta CSV">
+    <div class="glass-card modal-card" style="max-width:680px;">
+      <div class="widget-header">
+        <div class="header-title-group">
+          <h3>Importar Estado de Cuenta (.CSV)</h3>
+          <span id="fin-csv-count-pill" class="glass-pill">0 filas</span>
+        </div>
+        <button type="button" id="close-fin-csv-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="inline-form" style="flex-wrap:wrap; margin-bottom:0.6rem;">
+        <label class="glass-btn" style="cursor:pointer;">
+          <span>Seleccionar archivo .CSV</span>
+          <input type="file" id="fin-csv-file-input" accept=".csv,text/csv" class="hidden" />
+        </label>
+        <select id="fin-csv-account-select" style="flex:1; min-width:160px;"></select>
+        <select id="fin-csv-currency-select" style="max-width:110px;">
+          <option value="HNL">HNL</option>
+          <option value="USD">USD</option>
+        </select>
+      </div>
+      <div style="max-height:260px; overflow:auto;">
+        <ul id="fin-csv-preview-list" class="glass-list">
+          <li class="muted-text">Sube un archivo CSV con columnas de Fecha, Descripción y Monto.</li>
+        </ul>
+      </div>
+      <div class="inline-form" style="justify-content:flex-end; margin-top:0.75rem;">
+        <button type="button" id="fin-csv-confirm-btn" class="glass-btn primary" disabled>Importar Movimientos</button>
+      </div>
+    </div>
+  </div>
+
+  <script>    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });

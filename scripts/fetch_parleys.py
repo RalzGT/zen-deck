@@ -5,6 +5,34 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+import time
+
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "es-419,es;q=0.9,en;q=0.8",
+    "Referer": "https://www.espn.com/",
+    "Origin": "https://www.espn.com",
+    "Cache-Control": "no-cache",
+}
+
+
+def fetch_json_with_retries(urls, timeout=15, retries=3):
+    for url in urls:
+        for attempt in range(retries):
+            req = urllib.request.Request(url, headers=BROWSER_HEADERS)
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                if attempt < retries - 1:
+                    time.sleep(0.8 * (2 ** attempt))
+    return None
+
+
 LEAGUES = [
     {"slug": "eng.1", "name": "Premier League", "odds_key": "soccer_epl"},
     {"slug": "esp.1", "name": "LaLiga", "odds_key": "soccer_spain_la_liga"},
@@ -15,12 +43,12 @@ LEAGUES = [
     {"slug": "uefa.europa", "name": "Europa League", "odds_key": "soccer_uefa_europa_league"},
     {"slug": "uefa.europa.conf", "name": "Conference League", "odds_key": None},
     {"slug": "concacaf.league", "name": "CONCACAF", "odds_key": None},
-    {"slug": "fifa.friendly", "name": "Selecciones / FIFA", "odds_key": None},
-    {"slug": "uefa.nations", "name": "Selecciones / FIFA", "odds_key": "soccer_uefa_nations_league"},
-    {"slug": "concacaf.nations.league", "name": "Selecciones / FIFA", "odds_key": None},
-    {"slug": "fifa.worldq.conmebol", "name": "Eliminatorias", "odds_key": "soccer_fifa_world_cup_qualifiers_south_america"},
-    {"slug": "fifa.worldq.uefa", "name": "Eliminatorias", "odds_key": "soccer_fifa_world_cup_qualifiers_europe"},
-    {"slug": "fifa.worldq.concacaf", "name": "Eliminatorias", "odds_key": None},
+    {"slug": "fifa.friendly", "name": "Amistosos FIFA", "odds_key": None},
+    {"slug": "uefa.nations", "name": "Nations League UEFA", "odds_key": "soccer_uefa_nations_league"},
+    {"slug": "concacaf.nations.league", "name": "Nations League CONCACAF", "odds_key": None},
+    {"slug": "fifa.worldq.conmebol", "name": "Eliminatorias CONMEBOL", "odds_key": "soccer_fifa_world_cup_qualifiers_south_america"},
+    {"slug": "fifa.worldq.uefa", "name": "Eliminatorias UEFA", "odds_key": "soccer_fifa_world_cup_qualifiers_europe"},
+    {"slug": "fifa.worldq.concacaf", "name": "Eliminatorias CONCACAF", "odds_key": None},
     {"slug": "mex.1", "name": "Liga MX", "odds_key": "soccer_mexico_ligamx"},
     {"slug": "conmebol.libertadores", "name": "Copa Libertadores", "odds_key": "soccer_conmebol_copa_libertadores"},
     {"slug": "conmebol.sudamericana", "name": "Copa Sudamericana", "odds_key": None},
@@ -130,15 +158,12 @@ def fetch_bookmaker_odds(odds_key, api_key):
 
 def fetch_league_scoreboard(slug, league_name, date_range, bookmaker_lookup):
     """Retorna (upcoming_matches, completed_results, ok_flag)."""
-    url = (
-        f"https://site.api.espn.com/apis/site/v2/sports/soccer/"
-        f"{slug}/scoreboard?dates={date_range}"
-    )
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ZenDeckBot/2.1)"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    urls = [
+        f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={date_range}",
+        f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={date_range}",
+    ]
+    data = fetch_json_with_retries(urls, timeout=15, retries=3)
+    if not isinstance(data, dict):
         return [], {}, False
 
     matches = []

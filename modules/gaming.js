@@ -1,0 +1,782 @@
+// --- 15B. GAMING & CO-OP HUB ---
+function saveLocalGamingItems() {
+  try {
+    localStorage.setItem(GAMING_LOCAL_KEY, JSON.stringify(state.gamingItems));
+  } catch (_) {}
+}
+
+async function loadGamingItems() {
+  try {
+    const local = JSON.parse(localStorage.getItem(GAMING_LOCAL_KEY) || '[]');
+    if (Array.isArray(local)) state.gamingItems = local;
+  } catch (_) {}
+
+  if (state.user) {
+    try {
+      const { data, error } = await sb
+        .from('gaming_items')
+        .select('*')
+        .eq('user_id', state.user.id)
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        state.gamingItems = data.map((r) => ({
+          id: r.id,
+          title: r.title,
+          mode: r.mode || 'Co-Op',
+          status: r.status || 'playing',
+          hoursPlayed: Number(r.hours_played) || 0,
+          notes: r.notes || ''
+        }));
+        saveLocalGamingItems();
+      }
+    } catch (_) {}
+  }
+  renderGamingModule();
+}
+
+function renderGamingModule() {
+  const list = $('#gaming-list');
+  const countPill = $('#gaming-count-pill');
+  const totalHoursPill = $('#gaming-total-hours-pill');
+  const configsGrid = $('#gaming-configs-grid');
+  const timerSelect = $('#gaming-timer-game-select');
+  if (!list) return;
+
+  if (countPill) {
+    countPill.textContent = `${state.gamingItems.length} juego${state.gamingItems.length === 1 ? '' : 's'}`;
+  }
+  if (totalHoursPill) {
+    const totalHours = state.gamingItems.reduce((acc, g) => acc + (Number(g.hoursPlayed) || 0), 0);
+    totalHoursPill.textContent = `${totalHours.toFixed(1)}h total`;
+  }
+
+  $$('#gaming-status-filters .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.gfilter === state.gamingFilter);
+  });
+
+  const filtered = state.gamingItems.filter(
+    (g) => state.gamingFilter === 'ALL' || g.status === state.gamingFilter
+  );
+
+  list.innerHTML = '';
+  if (!filtered.length) {
+    list.innerHTML = '<li class="muted-text">No hay juegos en esta categoría. Agrega uno arriba.</li>';
+  } else {
+    const statusLabels = { playing: 'Jugando', queue: 'En cola', completed: 'Completado' };
+    filtered.forEach((g) => {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+            <strong style="font-size:0.86rem;">${escapeHTML(g.title)}</strong>
+            <span class="glass-pill" style="font-size:0.68rem;">${escapeHTML(g.mode)}</span>
+            <span class="gaming-status-pill ${escapeHTML(g.status)}">${statusLabels[g.status] || g.status}</span>
+            <span class="muted-text" style="font-size:0.72rem;">${Number(g.hoursPlayed || 0).toFixed(1)}h</span>
+          </div>
+          ${g.notes ? `<div class="muted-text" style="font-size:0.74rem; margin-top:0.15rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(g.notes)}</div>` : ''}
+        </div>
+        <div style="display:flex; align-items:center; gap:0.25rem;">
+          <button type="button" class="icon-btn" data-cycle-game-status="${escapeHTML(String(g.id))}" title="Cambiar estado">↻</button>
+          <button type="button" class="icon-btn" data-del-game="${escapeHTML(String(g.id))}" title="Eliminar">✕</button>
+        </div>
+      `;
+      list.appendChild(li);
+    });
+  }
+
+  if (timerSelect) {
+    const prevVal = timerSelect.value || state.gamingTimer.selectedGameId;
+    timerSelect.innerHTML =
+      '<option value="">-- Selecciona juego activo --</option>' +
+      state.gamingItems
+        .map((g) => `<option value="${escapeHTML(String(g.id))}">${escapeHTML(g.title)} (${Number(g.hoursPlayed || 0).toFixed(1)}h)</option>`)
+        .join('');
+    if (prevVal && state.gamingItems.some((g) => String(g.id) === String(prevVal))) {
+      timerSelect.value = prevVal;
+    }
+  }
+
+  if (configsGrid) {
+    const withNotes = state.gamingItems.filter((g) => g.notes && g.notes.trim());
+    configsGrid.innerHTML = '';
+    if (!withNotes.length) {
+      configsGrid.innerHTML = '<p class="muted-text" style="grid-column:1/-1; font-size:0.8rem;">Agrega notas o parámetros (JVM args, TDP, mods, IP) al registrar un juego para copiarlos aquí en 1 clic.</p>';
+    } else {
+      withNotes.forEach((g) => {
+        const card = document.createElement('div');
+        card.className = 'snippet-card';
+        card.innerHTML = `
+          <div class="bar-label-row">
+            <strong style="font-size:0.82rem;">${escapeHTML(g.title)}</strong>
+            <button type="button" class="icon-btn" data-copy-text="${escapeHTML(g.notes)}" title="Copiar parámetro">Copiar</button>
+          </div>
+          <code class="snippet-code-block" style="padding:0.4rem 0.55rem; font-size:0.74rem;">${escapeHTML(g.notes)}</code>
+        `;
+        configsGrid.appendChild(card);
+      });
+    }
+  }
+}
+
+$('#gaming-add-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = ($('#gaming-title-input')?.value || '').trim();
+  const mode = $('#gaming-mode-select')?.value || 'Co-Op';
+  const status = $('#gaming-status-select')?.value || 'playing';
+  const notes = ($('#gaming-notes-input')?.value || '').trim();
+  if (!title) return;
+
+  const item = { id: uid('gm'), title, mode, status, hoursPlayed: 0, notes };
+  if (state.user) {
+    try {
+      const { data } = await sb
+        .from('gaming_items')
+        .insert({ user_id: state.user.id, title, mode, status, hours_played: 0, notes })
+        .select()
+        .single();
+      if (data?.id) item.id = data.id;
+    } catch (_) {}
+  }
+
+  state.gamingItems.unshift(item);
+  saveLocalGamingItems();
+  $('#gaming-add-form').reset();
+  renderGamingModule();
+  showToast(`Juego agregado: ${title}`);
+});
+
+$('#gaming-status-filters')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-gfilter]');
+  if (!btn) return;
+  state.gamingFilter = btn.dataset.gfilter;
+  renderGamingModule();
+});
+
+// Ruleta Co-Op (Biblioteca + Opciones Manuales)
+const ROULETTE_MANUAL_KEY = 'zen_roulette_manual_v1';
+state.rouletteManualItems = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ROULETTE_MANUAL_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+})();
+
+function saveLocalRouletteManual() {
+  try {
+    localStorage.setItem(ROULETTE_MANUAL_KEY, JSON.stringify(state.rouletteManualItems));
+  } catch (_) {}
+}
+
+function renderRouletteManualList() {
+  const bar = $('#roulette-manual-bar');
+  const listEl = $('#roulette-manual-list');
+  const countEl = $('#roulette-manual-count');
+  if (!bar || !listEl) return;
+
+  const items = state.rouletteManualItems || [];
+  bar.classList.toggle('hidden', items.length === 0);
+
+  if (countEl) {
+    const activeCount = items.filter((it) => it.active !== false).length;
+    countEl.textContent = `${activeCount}/${items.length} activas`;
+  }
+
+  listEl.innerHTML = '';
+  items.forEach((it) => {
+    const isActive = it.active !== false;
+    const chip = document.createElement('span');
+    chip.className = `roulette-chip${isActive ? '' : ' excluded'}`;
+    chip.dataset.toggleRouletteId = String(it.id);
+    chip.title = isActive ? 'Clic para excluir de esta ronda' : 'Clic para volver a incluir';
+    chip.innerHTML = `
+      <span>${escapeHTML(it.title)}</span>
+      <button type="button" data-del-roulette-id="${escapeHTML(String(it.id))}" title="Eliminar opción">✕</button>
+    `;
+    listEl.appendChild(chip);
+  });
+}
+
+$('#roulette-manual-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#roulette-manual-input');
+  const raw = (input?.value || '').trim();
+  if (!raw) return;
+
+  const parts = raw
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let added = 0;
+  parts.forEach((title) => {
+    const exists = state.rouletteManualItems.some(
+      (it) => it.title.toLowerCase() === title.toLowerCase()
+    );
+    if (!exists) {
+      state.rouletteManualItems.push({ id: uid('rl'), title, active: true });
+      added += 1;
+    }
+  });
+
+  if (input) input.value = '';
+  if (!added) {
+    showToast('Esa opción ya está en la ruleta.');
+    return;
+  }
+
+  const poolSelect = $('#roulette-pool-select');
+  if (poolSelect && !['MANUAL', 'MIXED'].includes(poolSelect.value)) {
+    poolSelect.value = 'MANUAL';
+  }
+
+  saveLocalRouletteManual();
+  renderRouletteManualList();
+  syncProfileToSupabase();
+  showToast(added === 1 ? 'Opción agregada a la ruleta.' : `${added} opciones agregadas.`);
+});
+
+$('#roulette-manual-list')?.addEventListener('click', (e) => {
+  const delBtn = e.target.closest('[data-del-roulette-id]');
+  if (delBtn) {
+    e.stopPropagation();
+    const id = delBtn.dataset.delRouletteId;
+    state.rouletteManualItems = state.rouletteManualItems.filter((it) => String(it.id) !== String(id));
+    saveLocalRouletteManual();
+    renderRouletteManualList();
+    syncProfileToSupabase();
+    return;
+  }
+
+  const chip = e.target.closest('[data-toggle-roulette-id]');
+  if (chip) {
+    const id = chip.dataset.toggleRouletteId;
+    const item = state.rouletteManualItems.find((it) => String(it.id) === String(id));
+    if (!item) return;
+    item.active = item.active === false;
+    saveLocalRouletteManual();
+    renderRouletteManualList();
+    syncProfileToSupabase();
+  }
+});
+
+$('#roulette-clear-manual-btn')?.addEventListener('click', () => {
+  state.rouletteManualItems = [];
+  saveLocalRouletteManual();
+  renderRouletteManualList();
+  syncProfileToSupabase();
+  showToast('Opciones manuales limpiadas.');
+});
+
+$('#spin-roulette-btn')?.addEventListener('click', () => {
+  const poolType = $('#roulette-pool-select')?.value || 'ACTIVE';
+  const activeManual = (state.rouletteManualItems || [])
+    .filter((it) => it.active !== false)
+    .map((it) => ({ title: it.title, mode: 'Manual' }));
+
+  let pool = [];
+  if (poolType === 'MANUAL') {
+    pool = activeManual;
+  } else if (poolType === 'MIXED') {
+    const libActive = state.gamingItems.filter((g) => g.status === 'playing' || g.status === 'queue');
+    pool = [...libActive, ...activeManual];
+  } else {
+    pool = state.gamingItems.filter((g) => {
+      if (poolType === 'COOP') return g.mode === 'Co-Op' || g.mode === 'Party';
+      if (poolType === 'ACTIVE') return g.status === 'playing' || g.status === 'queue';
+      return true;
+    });
+  }
+
+  if (!pool.length) {
+    showToast(
+      poolType === 'MANUAL'
+        ? 'Agrega o activa al menos una opción manual para girar.'
+        : 'No hay opciones disponibles en ese filtro para girar.'
+    );
+    return;
+  }
+
+  const stage = $('#roulette-stage');
+  const resEl = $('#roulette-result');
+  const btn = $('#spin-roulette-btn');
+  if (!stage || !resEl || !btn) return;
+
+  btn.disabled = true;
+  stage.classList.add('spinning');
+  let ticks = 0;
+  const maxTicks = 18;
+
+  const spinIv = setInterval(() => {
+    const randomPick = pool[Math.floor(Math.random() * pool.length)];
+    resEl.textContent = randomPick.title;
+    ticks += 1;
+    if (ticks >= maxTicks) {
+      clearInterval(spinIv);
+      const winner = pool[Math.floor(Math.random() * pool.length)];
+      resEl.textContent = `🎯 ${winner.title} (${winner.mode})`;
+      stage.classList.remove('spinning');
+      btn.disabled = false;
+      if (typeof playZenChime === 'function') playZenChime('done');
+      state.rouletteHistory.unshift({ title: winner.title, at: new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }) });
+      localStorage.setItem(ROULETTE_HISTORY_KEY, JSON.stringify(state.rouletteHistory.slice(0, 20)));
+      const matchedGame = state.gamingItems.find((g) => g.title.toLowerCase() === winner.title.toLowerCase());
+      if (matchedGame && $('#gaming-timer-game-select')) $('#gaming-timer-game-select').value = String(matchedGame.id);
+      renderCoopPollAndHistory();
+      showToast(`Elegido: ${winner.title}`);
+    }
+  }, 75);
+});
+
+renderRouletteManualList();
+
+// Temporizador de sesión de juego
+function formatSessionHMS(totalSecs) {
+  const h = String(Math.floor(totalSecs / 3600)).padStart(2, '0');
+  const m = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+  const s = String(totalSecs % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+document.addEventListener('click', (e) => {
+  const addMinsBtn = e.target.closest('[data-add-timer-mins]');
+  if (!addMinsBtn) return;
+  const mins = Number(addMinsBtn.dataset.addTimerMins) || 0;
+  state.gamingTimer.elapsedSecs += mins * 60;
+  const disp = $('#gaming-timer-display');
+  if (disp) disp.textContent = formatSessionHMS(state.gamingTimer.elapsedSecs);
+  showToast(`+${mins} min añadidos al cronómetro.`);
+});
+
+$('#gaming-timer-toggle-btn')?.addEventListener('click', () => {
+  const btn = $('#gaming-timer-toggle-btn');
+  if (state.gamingTimer.running) {
+    clearInterval(state.gamingTimer.intervalId);
+    state.gamingTimer.running = false;
+    if (btn) btn.textContent = 'Reanudar';
+  } else {
+    state.gamingTimer.running = true;
+    if (btn) btn.textContent = 'Pausar';
+    state.gamingTimer.intervalId = setInterval(() => {
+      state.gamingTimer.elapsedSecs += 1;
+      const disp = $('#gaming-timer-display');
+      if (disp) disp.textContent = formatSessionHMS(state.gamingTimer.elapsedSecs);
+    }, 1000);
+  }
+});
+
+$('#gaming-timer-reset-btn')?.addEventListener('click', () => {
+  clearInterval(state.gamingTimer.intervalId);
+  state.gamingTimer.running = false;
+  state.gamingTimer.elapsedSecs = 0;
+  const disp = $('#gaming-timer-display');
+  const btn = $('#gaming-timer-toggle-btn');
+  if (disp) disp.textContent = '00:00:00';
+  if (btn) btn.textContent = 'Iniciar';
+});
+
+$('#gaming-timer-save-btn')?.addEventListener('click', async () => {
+  const gameId = $('#gaming-timer-game-select')?.value;
+  if (!gameId) {
+    showToast('Selecciona un juego antes de guardar el tiempo.');
+    return;
+  }
+  if (state.gamingTimer.elapsedSecs < 60) {
+    showToast('Registra al menos 1 minuto de sesión.');
+    return;
+  }
+
+  const game = state.gamingItems.find((g) => String(g.id) === String(gameId));
+  if (!game) return;
+
+  const addedHours = Number((state.gamingTimer.elapsedSecs / 3600).toFixed(2));
+  game.hoursPlayed = Number(((Number(game.hoursPlayed) || 0) + addedHours).toFixed(2));
+  saveLocalGamingItems();
+
+  if (state.user && isUUID(game.id)) {
+    try {
+      await sb.from('gaming_items').update({ hours_played: game.hoursPlayed }).eq('id', game.id);
+    } catch (_) {}
+  }
+
+  state.gamingSessionHistory.unshift({ title: game.title, duration: `${addedHours.toFixed(2)}h`, date: todayISO() });
+  localStorage.setItem(GAMING_SESSIONS_KEY, JSON.stringify(state.gamingSessionHistory.slice(0, 30)));
+  renderCoopPollAndHistory();
+  $('#gaming-timer-reset-btn')?.click();
+  renderGamingModule();
+  showToast(`+${addedHours.toFixed(2)}h sumadas a ${game.title}`);
+});
+
+// Sala Co-Op & Armador de Equipos
+const GAMING_SQUAD_KEY = 'zen_gaming_squad_v1';
+state.gamingSquad = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GAMING_SQUAD_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (_) {
+    return {};
+  }
+})();
+
+function saveLocalGamingSquad() {
+  try {
+    localStorage.setItem(GAMING_SQUAD_KEY, JSON.stringify(state.gamingSquad));
+  } catch (_) {}
+}
+
+function renderGamingSquad() {
+  const gameInp = $('#squad-lobby-game');
+  const codeInp = $('#squad-lobby-code');
+  const playersInp = $('#squad-players-input');
+  if (gameInp && state.gamingSquad.lobbyGame !== undefined) gameInp.value = state.gamingSquad.lobbyGame;
+  if (codeInp && state.gamingSquad.lobbyCode !== undefined) codeInp.value = state.gamingSquad.lobbyCode;
+  if (playersInp && state.gamingSquad.players !== undefined) playersInp.value = state.gamingSquad.players;
+}
+
+['squad-lobby-game', 'squad-lobby-code', 'squad-players-input'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    state.gamingSquad = {
+      lobbyGame: ($('#squad-lobby-game')?.value || '').trim(),
+      lobbyCode: ($('#squad-lobby-code')?.value || '').trim(),
+      players: ($('#squad-players-input')?.value || '').trim()
+    };
+    saveLocalGamingSquad();
+    syncProfileToSupabase();
+  });
+});
+
+$('#copy-squad-invite-btn')?.addEventListener('click', async () => {
+  const game = ($('#squad-lobby-game')?.value || '').trim() || 'Sesión Co-Op';
+  const code = ($('#squad-lobby-code')?.value || '').trim();
+  const msg = code
+    ? `🎮 Sala activa: ${game}\n🔑 Código / IP / Mods: ${code}\n¡Entren a Discord!`
+    : `🎮 Sala activa: ${game} — ¡Entren a Discord!`;
+  try {
+    await navigator.clipboard.writeText(msg);
+    showToast('Invitación lista para pegar en Discord.');
+  } catch (_) {
+    showToast('No se pudo acceder al portapapeles.');
+  }
+});
+
+function getSquadPlayersList() {
+  return ($('#squad-players-input')?.value || '')
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+$('#shuffle-teams-btn')?.addEventListener('click', () => {
+  const players = getSquadPlayersList();
+  if (players.length < 2) {
+    showToast('Escribe al menos 2 jugadores separados por coma.');
+    return;
+  }
+  const shuffled = [...players];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const mid = Math.ceil(shuffled.length / 2);
+  const teamA = shuffled.slice(0, mid);
+  const teamB = shuffled.slice(mid);
+  const box = $('#squad-result-box');
+  if (box) {
+    box.classList.remove('muted-text');
+    box.innerHTML = `
+      <div><strong>🟦 Equipo A:</strong> ${escapeHTML(teamA.join(', '))}</div>
+      <div style="margin-top:0.25rem;"><strong>🟥 Equipo B:</strong> ${escapeHTML(teamB.join(', '))}</div>
+    `;
+  }
+});
+
+$('#pick-host-btn')?.addEventListener('click', () => {
+  const players = getSquadPlayersList();
+  if (!players.length) {
+    showToast('Escribe los nombres de los jugadores primero.');
+    return;
+  }
+  const host = players[Math.floor(Math.random() * players.length)];
+  const box = $('#squad-result-box');
+  if (box) {
+    box.classList.remove('muted-text');
+    box.innerHTML = `👑 <strong>Host / Líder de sala elegido:</strong> ${escapeHTML(host)}`;
+  }
+});
+
+renderGamingSquad();
+
+// --- 15C. BITÁCORA TÉCNICA & SNIPPETS ---
+function saveLocalSnippets() {
+  try {
+    localStorage.setItem(SNIPPETS_LOCAL_KEY, JSON.stringify(state.techSnippets));
+  } catch (_) {}
+}
+
+async function loadTechSnippets() {
+  try {
+    const local = JSON.parse(localStorage.getItem(SNIPPETS_LOCAL_KEY) || '[]');
+    if (Array.isArray(local)) state.techSnippets = local;
+  } catch (_) {}
+
+  if (state.user) {
+    try {
+      const { data, error } = await sb
+        .from('tech_snippets')
+        .select('*')
+        .eq('user_id', state.user.id)
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        state.techSnippets = data.map((r) => ({
+          id: r.id,
+          title: r.title,
+          tag: r.tag || 'PowerShell',
+          code: r.code || '',
+          notes: r.notes || ''
+        }));
+        saveLocalSnippets();
+      }
+    } catch (_) {}
+  }
+  renderSnippetsModule();
+}
+
+function renderSnippetsModule() {
+  const container = $('#snippets-list');
+  const countPill = $('#snippets-count-pill');
+  if (!container) return;
+
+  if (countPill) {
+    countPill.textContent = `${state.techSnippets.length} item${state.techSnippets.length === 1 ? '' : 's'}`;
+  }
+
+  $$('#snippet-tag-filters .nav-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.stag === state.snippetTagFilter);
+  });
+
+  const q = (state.snippetSearch || '').trim().toLowerCase();
+  const filtered = state.techSnippets.filter((sn) => {
+    const tagOk = state.snippetTagFilter === 'ALL' || sn.tag === state.snippetTagFilter;
+    const textOk =
+      !q ||
+      sn.title.toLowerCase().includes(q) ||
+      sn.code.toLowerCase().includes(q) ||
+      (sn.notes || '').toLowerCase().includes(q) ||
+      sn.tag.toLowerCase().includes(q);
+    return tagOk && textOk;
+  });
+
+  container.innerHTML = '';
+  if (!filtered.length) {
+    container.innerHTML = '<p class="muted-text">No hay snippets registrados para este filtro.</p>';
+    return;
+  }
+
+  filtered.forEach((sn) => {
+    const card = document.createElement('div');
+    card.className = 'snippet-card';
+    card.innerHTML = `
+      <div class="bar-label-row">
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+          <strong style="font-size:0.88rem;">${escapeHTML(sn.title)}</strong>
+          <span class="glass-pill" style="font-size:0.7rem;">${escapeHTML(sn.tag)}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.3rem;">
+          <button type="button" class="glass-btn primary" style="padding:0.2rem 0.55rem; font-size:0.74rem;" data-copy-text="${escapeHTML(sn.code)}">Copiar</button>
+          <button type="button" class="icon-btn" data-del-snippet="${escapeHTML(String(sn.id))}" title="Eliminar">✕</button>
+        </div>
+      </div>
+      <pre class="snippet-code-block"><code>${escapeHTML(sn.code)}</code></pre>
+      ${sn.notes ? `<div class="muted-text" style="font-size:0.76rem;">${escapeHTML(sn.notes)}</div>` : ''}
+    `;
+    container.appendChild(card);
+  });
+}
+
+$('#snippet-add-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = ($('#snippet-title-input')?.value || '').trim();
+  const tag = $('#snippet-tag-select')?.value || 'PowerShell';
+  const code = ($('#snippet-code-input')?.value || '').trim();
+  const notes = ($('#snippet-notes-input')?.value || '').trim();
+  if (!title || !code) return;
+
+  const snip = { id: uid('snp'), title, tag, code, notes };
+  if (state.user) {
+    try {
+      const { data } = await sb
+        .from('tech_snippets')
+        .insert({ user_id: state.user.id, title, tag, code, notes })
+        .select()
+        .single();
+      if (data?.id) snip.id = data.id;
+    } catch (_) {}
+  }
+
+  state.techSnippets.unshift(snip);
+  saveLocalSnippets();
+  $('#snippet-add-form').reset();
+  renderSnippetsModule();
+  showToast('Snippet guardado en tu bitácora.');
+});
+
+$('#snippet-tag-filters')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-stag]');
+  if (!btn) return;
+  state.snippetTagFilter = btn.dataset.stag;
+  renderSnippetsModule();
+});
+
+$('#snippet-search-input')?.addEventListener('input', (e) => {
+  state.snippetSearch = e.target.value || '';
+  renderSnippetsModule();
+});
+
+// Delegación global de clics para copiar, cambiar estado y eliminar
+document.addEventListener('click', async (e) => {
+  const copyBtn = e.target.closest('[data-copy-text]');
+  if (copyBtn) {
+    const text = copyBtn.dataset.copyText || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copiado al portapapeles.');
+    } catch (_) {
+      showToast('No se pudo copiar automáticamente.');
+    }
+    return;
+  }
+
+  const cycleBtn = e.target.closest('[data-cycle-game-status]');
+  if (cycleBtn) {
+    const id = cycleBtn.dataset.cycleGameStatus;
+    const game = state.gamingItems.find((g) => String(g.id) === String(id));
+    if (!game) return;
+    const order = ['playing', 'queue', 'completed'];
+    game.status = order[(order.indexOf(game.status) + 1) % order.length];
+    saveLocalGamingItems();
+    if (state.user && isUUID(game.id)) {
+      sb.from('gaming_items').update({ status: game.status }).eq('id', game.id).then(() => {});
+    }
+    renderGamingModule();
+    return;
+  }
+
+  const delGameBtn = e.target.closest('[data-del-game]');
+  if (delGameBtn) {
+    const id = delGameBtn.dataset.delGame;
+    if (state.user && isUUID(id)) {
+      await sb.from('gaming_items').delete().eq('id', id);
+    }
+    state.gamingItems = state.gamingItems.filter((g) => String(g.id) !== String(id));
+    saveLocalGamingItems();
+    renderGamingModule();
+    return;
+  }
+
+  const delSnpBtn = e.target.closest('[data-del-snippet]');
+  if (delSnpBtn) {
+    const id = delSnpBtn.dataset.delSnippet;
+    if (state.user && isUUID(id)) {
+      await sb.from('tech_snippets').delete().eq('id', id);
+    }
+    state.techSnippets = state.techSnippets.filter((s) => String(s.id) !== String(id));
+    saveLocalSnippets();
+    renderSnippetsModule();
+  }
+});
+
+
+// --- MEJORAS GAMING: ENCUESTA GRUPO CO-OP, RACHA RULETA E HISTORIAL SESIONES ---
+const COOP_POLL_KEY = 'zen_coop_poll_v1';
+const ROULETTE_HISTORY_KEY = 'zen_roulette_history_v1';
+const GAMING_SESSIONS_KEY = 'zen_gaming_sessions_v1';
+
+state.coopPollVotes = (() => {
+  try { return JSON.parse(localStorage.getItem(COOP_POLL_KEY) || '[]'); } catch (_) { return []; }
+})();
+state.rouletteHistory = (() => {
+  try { return JSON.parse(localStorage.getItem(ROULETTE_HISTORY_KEY) || '[]'); } catch (_) { return []; }
+})();
+state.gamingSessionHistory = (() => {
+  try { return JSON.parse(localStorage.getItem(GAMING_SESSIONS_KEY) || '[]'); } catch (_) { return []; }
+})();
+
+function renderCoopPollAndHistory() {
+  const votesList = $('#coop-poll-votes-list');
+  if (votesList) {
+    if (!state.coopPollVotes.length) {
+      votesList.innerHTML = '<li class="muted-text">Aún nadie confirmó juegos hoy. Comparte el enlace o agrega a tu grupo arriba.</li>';
+    } else {
+      votesList.innerHTML = state.coopPollVotes.map((v, idx) => `
+        <li>
+          <div style="min-width:0; flex:1;">
+            <strong>${escapeHTML(v.name)}</strong> <span class="glass-pill" style="font-size:0.68rem;">${escapeHTML(v.time || '21:00')}</span>
+            <div class="muted-text" style="font-size:0.75rem;">${escapeHTML((v.games || []).join(', '))}</div>
+          </div>
+          <button type="button" class="icon-btn" data-del-coop-vote="${idx}">✕</button>
+        </li>
+      `).join('');
+    }
+  }
+
+  const streakBox = $('#roulette-streak-box');
+  if (streakBox) {
+    if (!state.rouletteHistory.length) {
+      streakBox.textContent = 'Sin giros registrados hoy.';
+    } else {
+      const last = state.rouletteHistory[0];
+      let streak = 1;
+      for (let i = 1; i < state.rouletteHistory.length; i++) {
+        if (state.rouletteHistory[i].title === last.title) streak++;
+        else break;
+      }
+      streakBox.innerHTML = `Último: <strong>${escapeHTML(last.title)}</strong>${streak > 1 ? ` · 🔥 Racha ×${streak}` : ''} (${state.rouletteHistory.length} giros)`;
+    }
+  }
+
+  const sessList = $('#gaming-session-history');
+  if (sessList) {
+    sessList.innerHTML = state.gamingSessionHistory.slice(0, 5).map((s) =>
+      `<li><span>🎮 ${escapeHTML(s.title)}</span><span class="muted-text">${escapeHTML(s.duration)} · ${escapeHTML(s.date)}</span></li>`
+    ).join('');
+  }
+}
+
+$('#coop-poll-vote-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = ($('#coop-voter-name')?.value || '').trim();
+  const time = $('#coop-voter-time')?.value || '21:00';
+  const games = ($('#coop-voter-games')?.value || '').split(/[,;]+/).map((g) => g.trim()).filter(Boolean);
+  if (!name || !games.length) return;
+  state.coopPollVotes = state.coopPollVotes.filter((v) => v.name.toLowerCase() !== name.toLowerCase());
+  state.coopPollVotes.push({ name, time, games });
+  localStorage.setItem(COOP_POLL_KEY, JSON.stringify(state.coopPollVotes));
+  $('#coop-poll-vote-form').reset();
+  renderCoopPollAndHistory();
+  showToast(`Disponibilidad de ${name} registrada.`);
+});
+
+document.addEventListener('click', (e) => {
+  const delVote = e.target.closest('[data-del-coop-vote]');
+  if (delVote) {
+    state.coopPollVotes.splice(Number(delVote.dataset.delCoopVote), 1);
+    localStorage.setItem(COOP_POLL_KEY, JSON.stringify(state.coopPollVotes));
+    renderCoopPollAndHistory();
+  }
+});
+
+$('#copy-coop-poll-link-btn')?.addEventListener('click', async () => {
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify(state.coopPollVotes))));
+  const url = `${window.location.origin}${window.location.pathname}?coop=${encodeURIComponent(payload)}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('Enlace de encuesta Co-Op copiado para Discord/WhatsApp.');
+  } catch (_) {
+    showToast('No se pudo copiar el enlace.');
+  }
+});
+
+renderCoopPollAndHistory();
+window.renderGamingModule = renderGamingModule;
+window.loadGamingItems = loadGamingItems;

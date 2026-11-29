@@ -21,5 +21,35 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Registrar gasto",
+      "short_name": "Gasto",
+      "description": "Abrir Asesor Financiero listo para registrar un movimiento",
+      "url": "./index.html?action=gasto",
+      "icons": [{ "src": "./logo.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Nueva tarea",
+      "short_name": "Tarea",
+      "description": "Agregar una tarea pendiente al instante",
+      "url": "./index.html?action=tarea",
+      "icons": [{ "src": "./logo.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ver correos",
+      "short_name": "Correos",
+      "description": "Abrir bandeja unificada y cobros detectados",
+      "url": "./index.html?module=life-module",
+      "icons": [{ "src": "./logo.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Girar ruleta Co-Op",
+      "short_name": "Ruleta",
+      "description": "Elegir juego con el grupo en Sala Co-Op",
+      "url": "./index.html?action=ruleta",
+      "icons": [{ "src": "./logo.png", "sizes": "192x192" }]
+    }
   ]
 }
