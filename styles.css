@@ -3248,3 +3248,61 @@ body.layout-locked .zen-widget {
     font-size: 1.48rem;
   }
 }
+
+/* ==========================================================================
+   SALA CO-OP EN VIVO & MODO INVITADO SIN CUENTA
+   ========================================================================== */
+.guest-only-btn {
+  display: none;
+}
+
+body.guest-coop-mode .guest-only-btn {
+  display: inline-flex !important;
+}
+
+body.guest-coop-mode .module-nav,
+body.guest-coop-mode .mobile-bottom-nav,
+body.guest-coop-mode #mobile-more-menu-btn,
+body.guest-coop-mode #global-search-open-btn,
+body.guest-coop-mode #logout-btn,
+body.guest-coop-mode [data-widget-id="gaming-library"],
+body.guest-coop-mode [data-widget-id="gaming-timer"],
+body.guest-coop-mode [data-widget-id="gaming-configs"] {
+  display: none !important;
+}
+
+.coop-candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+  max-height: 215px;
+  overflow-y: auto;
+}
+
+.coop-cand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.58rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.coop-cand-row.is-vetoed {
+  border-color: rgba(239, 68, 68, 0.32);
+  background: rgba(239, 68, 68, 0.07);
+}
+
+.coop-vote-btn.is-active {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  color: #6ee7b7 !important;
+}
+
+.coop-veto-btn.is-active {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  color: #fca5a5 !important;
+}

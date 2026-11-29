@@ -159,6 +159,7 @@
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span>Buscar</span>
         </button>
+        <button type="button" id="guest-admin-login-btn" class="glass-btn hover-glass guest-only-btn" onclick="exitToAuthView()">Entrar (Admin)</button>
         <button type="button" id="mobile-more-menu-btn" class="glass-btn hover-glass mobile-only-btn" aria-label="Más opciones">
           <span>⋯ Más</span>
         </button>
@@ -1032,6 +1033,18 @@
               <button type="button" id="roulette-clear-manual-btn" class="icon-btn" style="font-size: 0.72rem; padding: 0.1rem 0.45rem;">Limpiar</button>
             </div>
             <div id="roulette-manual-list" class="roulette-chips-list"></div>
+          </div>
+
+          <div class="nested-glass-card" style="padding:0.6rem; margin-bottom:0.45rem;">
+            <div class="bar-label-row" style="margin-bottom:0.38rem;">
+              <span style="font-size:0.76rem; font-weight:700;">Votación &amp; Vetos en Vivo</span>
+              <span id="coop-live-room-pill" class="glass-pill" style="font-size:0.68rem;">Sala: squad-sps</span>
+            </div>
+            <div class="inline-form" style="margin-bottom:0.4rem;">
+              <input type="text" id="coop-guest-nick-input" placeholder="Tu apodo para votar/vetar..." autocomplete="off" />
+              <button type="button" id="coop-share-room-btn" class="glass-btn" title="Compartir enlace de sala">Compartir</button>
+            </div>
+            <div id="coop-candidates-list" class="coop-candidates-list"></div>
           </div>
 
           <div id="roulette-stage" class="roulette-stage">

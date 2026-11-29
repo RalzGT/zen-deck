@@ -939,8 +939,35 @@ function exitToAuthView() {
   state.user = null;
   state.bootingUserId = null;
   state.hydrationComplete = false;
+  document.body.classList.remove('guest-coop-mode');
   $('#app-view').classList.add('hidden');
   $('#auth-view').classList.remove('hidden');
+}
+
+function enterGuestRoomMode(roomCode) {
+  const cleanRoom = String(roomCode || 'squad-sps')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '') || 'squad-sps';
+
+  state.user = null;
+  state.hydrationComplete = true;
+  document.body.classList.add('guest-coop-mode');
+
+  $('#auth-view')?.classList.add('hidden');
+  $('#app-view')?.classList.remove('hidden');
+
+  const welcomeEl = $('#welcome-user');
+  if (welcomeEl) welcomeEl.textContent = `Sala Co-Op · ${cleanRoom}`;
+
+  const dateEl = $('#current-date');
+  if (dateEl) dateEl.textContent = 'Modo invitado en tiempo real';
+
+  ensureZenModule('gaming');
+  switchModule('gaming-module');
+  setTimeout(() => {
+    window.initCoopRealtimeRoom?.(cleanRoom);
+  }, 150);
 }
 
 /* ==========================================================================

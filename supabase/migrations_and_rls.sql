@@ -79,3 +79,26 @@ CREATE POLICY "zen_coop_rooms_public_rw"
   FOR ALL
   USING (true)
   WITH CHECK (true);
+
+-- Columnas para votación, vetos y giro sincronizado en Sala Co-Op en Vivo
+ALTER TABLE public.coop_rooms
+  ADD COLUMN IF NOT EXISTS candidates jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS spin_event jsonb;
+
+-- Activar Supabase Realtime en coop_rooms
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'coop_rooms'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.coop_rooms;
+  END IF;
+END $$;
+
+-- Control de envío único 24h antes para pagos planificados en Finanzas
+ALTER TABLE public.finance_planned
+  ADD COLUMN IF NOT EXISTS last_notified_date text;

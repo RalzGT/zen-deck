@@ -1,9 +1,11 @@
-name: Actualizar Parleys Diarios
+name: Actualizar Parleys y Notificaciones Push
 
 on:
   schedule:
-    # 06:00 AM y 02:00 PM hora de Honduras (12:00 y 20:00 UTC)
+    # 06:00 AM y 02:00 PM hora de Honduras (12:00 y 20:00 UTC) -> Cuotas + Pagos 24h
     - cron: '0 12,20 * * *'
+    # 07:30 AM hora de Honduras (13:30 UTC) -> Resumen matutino (tareas + hábitos) + Pagos 24h
+    - cron: '30 13 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Respaldar parleys.json previo y ejecutar scraper
+      - name: Respaldar parleys.json previo y ejecutar scraper (solo corridas de cuotas)
+        if: github.event.schedule != '30 13 * * *'
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
@@ -34,6 +37,7 @@ jobs:
           python scripts/fetch_parleys.py
 
       - name: Validar esquema JSON antes de commit
+        if: github.event.schedule != '30 13 * * *'
         run: |
           python -c "
           import json
@@ -60,7 +64,7 @@ jobs:
             echo "Secrets SUPABASE_URL / SUPABASE_ANON_KEY no configurados; omitiendo keep-alive."
           fi
 
-      - name: Enviar notificaciones Push (Recordatorios y Parleys)
+      - name: Enviar notificaciones Push automáticas
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -68,9 +72,14 @@ jobs:
           VAPID_CLAIMS_EMAIL: ${{ secrets.VAPID_CLAIMS_EMAIL }}
         run: |
           pip install --quiet pywebpush requests
-          python scripts/send_push_notifications.py
+          if [ "${{ github.event.schedule }}" = "30 13 * * *" ]; then
+            python scripts/send_push_notifications.py --mode morning
+          else
+            python scripts/send_push_notifications.py --mode parleys
+          fi
 
       - name: Guardar y subir datos actualizados
+        if: github.event.schedule != '30 13 * * *'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

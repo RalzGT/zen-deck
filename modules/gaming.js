@@ -707,3 +707,333 @@ window.renderGamingModule = renderGamingModule;
 window.loadGamingItems = loadGamingItems;
 window.renderCoopPollAndHistory = renderCoopPollAndHistory;
 window.initCoopRealtimeRoom = initCoopRealtimeRoom;
+
+// ============================================================================
+// SALA CO-OP EN VIVO: VOTOS, VETOS Y RULETA SINCRONIZADA (SUPABASE REALTIME)
+// ============================================================================
+const DEFAULT_COOP_CANDIDATES = [
+  { id: 'c-repo', title: 'REPO', votes: [], vetoes: [] },
+  { id: 'c-peak', title: 'Peak', votes: [], vetoes: [] },
+  { id: 'c-ow', title: 'Overwatch', votes: [], vetoes: [] },
+  { id: 'c-rl', title: 'Rocket League', votes: [], vetoes: [] },
+  { id: 'c-mc', title: 'Minecraft', votes: [], vetoes: [] },
+  { id: 'c-lol', title: 'League of Legends', votes: [], vetoes: [] }
+];
+
+state.coopCandidates = Array.isArray(state.coopCandidates) && state.coopCandidates.length
+  ? state.coopCandidates
+  : JSON.parse(JSON.stringify(DEFAULT_COOP_CANDIDATES));
+state.coopLastSpinId = state.coopLastSpinId || null;
+
+function getCoopPlayerNick() {
+  const inp = $('#coop-guest-nick-input') || $('#coop-voter-name');
+  const raw = (inp?.value || localStorage.getItem('zen_coop_nick') || '').trim();
+  if (raw) {
+    localStorage.setItem('zen_coop_nick', raw);
+    if ($('#coop-guest-nick-input') && !$('#coop-guest-nick-input').value) {
+      $('#coop-guest-nick-input').value = raw;
+    }
+    return raw;
+  }
+  if (state.user?.email) {
+    return state.user.email.split('@')[0];
+  }
+  return '';
+}
+
+function ensureCoopNick() {
+  let nick = getCoopPlayerNick();
+  if (nick) return nick;
+  const typed = window.prompt('Escribe tu nombre o apodo para votar en la sala:');
+  if (!typed || !typed.trim()) return '';
+  nick = typed.trim().slice(0, 24);
+  localStorage.setItem('zen_coop_nick', nick);
+  if ($('#coop-guest-nick-input')) $('#coop-guest-nick-input').value = nick;
+  return nick;
+}
+
+function getEligibleCoopPool() {
+  return (state.coopCandidates || []).filter((c) => {
+    const vetoes = Array.isArray(c.vetoes) ? c.vetoes : [];
+    return vetoes.length === 0;
+  });
+}
+
+function renderCoopLiveCandidates() {
+  const listEl = $('#coop-candidates-list');
+  const pill = $('#coop-live-room-pill');
+  if (pill) pill.textContent = `Sala: ${state.coopRoomCode}`;
+  if (!listEl) return;
+
+  const nick = getCoopPlayerNick().toLowerCase();
+  const candidates = state.coopCandidates || [];
+
+  listEl.innerHTML = candidates
+    .map((c) => {
+      const votes = Array.isArray(c.votes) ? c.votes : [];
+      const vetoes = Array.isArray(c.vetoes) ? c.vetoes : [];
+      const isVetoed = vetoes.length > 0;
+      const myVote = nick && votes.some((v) => v.toLowerCase() === nick);
+      const myVeto = nick && vetoes.some((v) => v.toLowerCase() === nick);
+
+      return `
+        <div class="coop-cand-row ${isVetoed ? 'is-vetoed' : ''}">
+          <div style="min-width:0; flex:1;">
+            <strong style="font-size:0.81rem; ${isVetoed ? 'text-decoration:line-through; opacity:0.6;' : ''}">${escapeHTML(c.title)}</strong>
+            <div class="muted-text" style="font-size:0.68rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${isVetoed ? `🚫 Vetado por ${escapeHTML(vetoes.join(', '))}` : (votes.length ? `👍 ${escapeHTML(votes.join(', '))}` : 'Sin votos aún')}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.25rem;">
+            <button type="button" class="icon-btn coop-vote-btn ${myVote ? 'is-active' : ''}" data-coop-vote="${escapeHTML(String(c.id))}" title="Votar a favor">
+              👍 ${votes.length}
+            </button>
+            <button type="button" class="icon-btn coop-veto-btn ${myVeto ? 'is-active' : ''}" data-coop-veto="${escapeHTML(String(c.id))}" title="Vetar opción en esta ronda">
+              🚫 ${vetoes.length}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+async function pushFullCoopRoomState(spinEvent = undefined) {
+  localStorage.setItem(COOP_POLL_KEY, JSON.stringify(state.coopPollVotes || []));
+  const payload = {
+    room_code: state.coopRoomCode,
+    votes: state.coopPollVotes || [],
+    candidates: state.coopCandidates || []
+  };
+  if (spinEvent !== undefined) {
+    payload.spin_event = spinEvent;
+  }
+  try {
+    await sb.from('coop_rooms').upsert(payload);
+  } catch (_) {}
+}
+
+function animateSynchronizedRoulette(winnerTitle, spunBy) {
+  const stage = $('#roulette-stage');
+  const resEl = $('#roulette-result');
+  const btn = $('#spin-roulette-btn');
+  if (!stage || !resEl) return;
+
+  const pool = getEligibleCoopPool();
+  const displayPool = pool.length ? pool : state.coopCandidates;
+
+  if (btn) btn.disabled = true;
+  stage.classList.add('spinning');
+  let ticks = 0;
+
+  const iv = setInterval(() => {
+    const rnd = displayPool[Math.floor(Math.random() * displayPool.length)];
+    if (rnd) resEl.textContent = rnd.title;
+    ticks += 1;
+    if (ticks >= 18) {
+      clearInterval(iv);
+      stage.classList.remove('spinning');
+      if (btn) btn.disabled = false;
+      resEl.textContent = `🎯 ${winnerTitle}${spunBy ? ` · giró ${spunBy}` : ''}`;
+      if (typeof playZenChime === 'function') playZenChime('done');
+      showToast(`🎯 ¡Salió ${winnerTitle}!`);
+    }
+  }, 75);
+}
+
+// Sobrescribir sync/init de sala para sincronizar candidatos, vetos y giros
+syncCoopRoomToCloud = async function () {
+  await pushFullCoopRoomState();
+};
+
+initCoopRealtimeRoom = async function (roomCodeInput) {
+  if (roomCodeInput) {
+    state.coopRoomCode = String(roomCodeInput).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'squad-sps';
+    localStorage.setItem('zen_coop_room_code', state.coopRoomCode);
+  }
+
+  getCoopPlayerNick();
+  renderCoopLiveCandidates();
+  renderCoopPollAndHistory();
+
+  try {
+    const { data } = await sb
+      .from('coop_rooms')
+      .select('votes, candidates, spin_event')
+      .eq('room_code', state.coopRoomCode)
+      .maybeSingle();
+
+    if (data) {
+      if (Array.isArray(data.votes)) state.coopPollVotes = data.votes;
+      if (Array.isArray(data.candidates) && data.candidates.length) {
+        state.coopCandidates = data.candidates;
+      } else {
+        await pushFullCoopRoomState(null);
+      }
+      if (data.spin_event?.id) {
+        state.coopLastSpinId = data.spin_event.id;
+        if ($('#roulette-result') && data.spin_event.winner) {
+          $('#roulette-result').textContent = `🎯 ${data.spin_event.winner}${data.spin_event.spunBy ? ` · giró ${data.spin_event.spunBy}` : ''}`;
+        }
+      }
+      renderCoopLiveCandidates();
+      renderCoopPollAndHistory();
+    } else {
+      await pushFullCoopRoomState(null);
+    }
+  } catch (_) {}
+
+  if (coopRoomChannel) {
+    try { sb.removeChannel(coopRoomChannel); } catch (_) {}
+  }
+
+  coopRoomChannel = sb
+    .channel(`zen-coop-live-${state.coopRoomCode}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'coop_rooms', filter: `room_code=eq.${state.coopRoomCode}` },
+      (payload) => {
+        const row = payload?.new;
+        if (!row) return;
+        if (Array.isArray(row.votes)) state.coopPollVotes = row.votes;
+        if (Array.isArray(row.candidates) && row.candidates.length) state.coopCandidates = row.candidates;
+        renderCoopLiveCandidates();
+        renderCoopPollAndHistory();
+
+        if (row.spin_event?.id && row.spin_event.id !== state.coopLastSpinId) {
+          state.coopLastSpinId = row.spin_event.id;
+          animateSynchronizedRoulette(row.spin_event.winner, row.spin_event.spunBy);
+        }
+      }
+    )
+    .subscribe();
+};
+
+$('#coop-guest-nick-input')?.addEventListener('input', (e) => {
+  localStorage.setItem('zen_coop_nick', e.target.value.trim());
+  renderCoopLiveCandidates();
+});
+
+// Agregar opción compartida en vivo desde el input de la ruleta
+$('#roulette-manual-form')?.addEventListener('submit', async (e) => {
+  const input = $('#roulette-manual-input');
+  const raw = (input?.value || '').trim();
+  if (!raw) return;
+
+  const parts = raw.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+  let changed = false;
+  parts.forEach((title) => {
+    const exists = (state.coopCandidates || []).some((c) => c.title.toLowerCase() === title.toLowerCase());
+    if (!exists) {
+      state.coopCandidates.push({ id: uid('cand'), title, votes: [], vetoes: [] });
+      changed = true;
+    }
+  });
+  if (changed) {
+    renderCoopLiveCandidates();
+    await pushFullCoopRoomState();
+  }
+});
+
+// Delegación para votar, vetar, compartir sala y girar en tiempo real
+document.addEventListener('click', async (e) => {
+  const voteBtn = e.target.closest('[data-coop-vote]');
+  if (voteBtn) {
+    const nick = ensureCoopNick();
+    if (!nick) return;
+    const id = voteBtn.dataset.coopVote;
+    const item = state.coopCandidates.find((c) => String(c.id) === String(id));
+    if (!item) return;
+
+    item.votes = Array.isArray(item.votes) ? item.votes : [];
+    item.vetoes = Array.isArray(item.vetoes) ? item.vetoes : [];
+
+    const idx = item.votes.findIndex((v) => v.toLowerCase() === nick.toLowerCase());
+    if (idx >= 0) {
+      item.votes.splice(idx, 1);
+    } else {
+      item.votes.push(nick);
+      item.vetoes = item.vetoes.filter((v) => v.toLowerCase() !== nick.toLowerCase());
+    }
+    renderCoopLiveCandidates();
+    await pushFullCoopRoomState();
+    return;
+  }
+
+  const vetoBtn = e.target.closest('[data-coop-veto]');
+  if (vetoBtn) {
+    const nick = ensureCoopNick();
+    if (!nick) return;
+    const id = vetoBtn.dataset.coopVeto;
+    const item = state.coopCandidates.find((c) => String(c.id) === String(id));
+    if (!item) return;
+
+    item.votes = Array.isArray(item.votes) ? item.votes : [];
+    item.vetoes = Array.isArray(item.vetoes) ? item.vetoes : [];
+
+    const idx = item.vetoes.findIndex((v) => v.toLowerCase() === nick.toLowerCase());
+    if (idx >= 0) {
+      item.vetoes.splice(idx, 1);
+    } else {
+      item.vetoes.push(nick);
+      item.votes = item.votes.filter((v) => v.toLowerCase() !== nick.toLowerCase());
+    }
+    renderCoopLiveCandidates();
+    await pushFullCoopRoomState();
+    return;
+  }
+
+  if (e.target.closest('#coop-share-room-btn')) {
+    await pushFullCoopRoomState();
+    const shareUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(state.coopRoomCode)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Sala Co-Op · ${state.coopRoomCode}`,
+          text: 'Entra a votar, vetar juegos y girar la ruleta en vivo:',
+          url: shareUrl
+        });
+        return;
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`Enlace en vivo copiado (?room=${state.coopRoomCode}).`);
+    } catch (_) {
+      showToast(shareUrl);
+    }
+  }
+});
+
+// Interceptar botón Girar Ruleta en modo invitado o cuando haya candidatos en vivo
+$('#spin-roulette-btn')?.addEventListener('click', async (e) => {
+  const eligible = getEligibleCoopPool();
+  if (!eligible.length) {
+    e.stopImmediatePropagation();
+    showToast('Todos los juegos están vetados. Quita al menos un veto para girar.');
+    return;
+  }
+
+  // Ponderar ligeramente por votos (+1 boleto extra por voto)
+  const weighted = [];
+  eligible.forEach((c) => {
+    const tickets = 1 + (Array.isArray(c.votes) ? c.votes.length : 0);
+    for (let i = 0; i < tickets; i++) weighted.push(c.title);
+  });
+
+  const winner = weighted[Math.floor(Math.random() * weighted.length)];
+  const spunBy = getCoopPlayerNick() || 'Grupo';
+  const spinEvent = {
+    id: uid('spin'),
+    winner,
+    spunBy,
+    at: new Date().toISOString()
+  };
+
+  e.stopImmediatePropagation();
+  state.coopLastSpinId = spinEvent.id;
+  animateSynchronizedRoulette(winner, spunBy);
+  await pushFullCoopRoomState(spinEvent);
+}, true);
+
+initCoopRealtimeRoom();
