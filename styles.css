@@ -2642,7 +2642,7 @@ body[data-module-theme="snippets"] {
 }
 
 /* ==========================================================================
-   FIX RESPONSIVE MÓVIL (iOS Safari / Brave / PWA)
+   FIX RESPONSIVE MÓVIL GLOBAL (TODOS LOS MÓDULOS + iOS PWA)
    ========================================================================== */
 html,
 body {
@@ -2663,22 +2663,24 @@ body {
   .topbar,
   .module-banner-card,
   .widget-card,
-  .bento-grid > * {
+  .bento-grid > *,
+  .nested-glass-card {
     min-width: 0;
     max-width: 100%;
   }
 
-  /* Carrusel horizontal limpio para las pestañas de módulos */
+  /* Barra superior de módulos: 1 sola línea deslizable en todo el ancho */
   .module-nav {
+    display: flex;
     width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    flex-wrap: nowrap;
+    flex-wrap: nowrap !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     border-radius: var(--radius-lg);
-    padding: 0.32rem;
-    gap: 0.35rem;
+    padding: 0.34rem;
+    gap: 0.38rem;
   }
 
   .module-nav::-webkit-scrollbar {
@@ -2686,19 +2688,42 @@ body {
   }
 
   .module-nav .nav-pill {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 0.42rem 0.78rem;
-    font-size: 0.79rem;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    width: auto !important;
+    padding: 0.44rem 0.85rem;
+    font-size: 0.8rem;
   }
 
-  /* Envolver botones de acción en Panel de Vida y cabeceras de módulo */
+  /* Cabeceras de widgets: evitar superposición entre título y píldoras largas */
+  .widget-header {
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+
+  .header-title-group {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+
+  .header-title-group h3 {
+    white-space: normal;
+  }
+
+  .widget-header .glass-pill {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  /* Banners y barras de herramientas de todos los módulos */
   .banner-top-row {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .banner-top-row .item-actions {
+  .banner-top-row .item-actions,
+  .finance-toolbar {
     flex-wrap: wrap;
     width: 100%;
   }
@@ -2714,10 +2739,21 @@ body {
     justify-content: space-between;
   }
 
-  /* Evitar desborde de correos o títulos largos */
-  #gmail-list li,
-  .glass-list li {
+  /* Tablas, listas y formularios internos */
+  .glass-list li,
+  #gmail-list li {
     min-width: 0;
     word-break: break-word;
+  }
+
+  .inline-form {
+    flex-wrap: wrap;
+  }
+
+  .inline-form > input,
+  .inline-form > select,
+  .inline-form > button {
+    width: 100%;
+    flex: 1 1 100%;
   }
 }
