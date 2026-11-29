@@ -679,15 +679,19 @@ select option {
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-flow: dense;
+  grid-auto-flow: row;
   gap: 1.05rem;
   align-items: stretch;
   border-radius: var(--radius-xl);
 }
 
+.bento-grid.is-reordering {
+  grid-auto-flow: row !important;
+}
+
 .bento-grid.dropzone-active .zen-widget:not(.dragging) {
   border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .widget-card {
@@ -714,10 +718,12 @@ select option {
 }
 
 .zen-widget.dragging {
-  opacity: 0.62;
-  transform: scale(0.97) rotate(-1deg);
-  border-color: var(--accent) !important;
-  box-shadow: 0 24px 48px -12px var(--accent-glow), 0 0 0 2px var(--accent-soft);
+  opacity: 0.26;
+  pointer-events: none;
+  transform: scale(0.985);
+  border: 2px dashed var(--accent) !important;
+  background: rgba(56, 189, 248, 0.06);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .zen-widget.drag-over {

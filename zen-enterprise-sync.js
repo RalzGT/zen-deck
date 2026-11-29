@@ -1,20 +1,46 @@
 /* ==========================================================================
    ZEN DECK ENTERPRISE LAYER (zen-enterprise-sync.js)
    1. Verificación obligatoria de correo electrónico al registrarse/iniciar sesión
-   2. Perfil Ejecutivo vs. Completo sincronizado por usuario
-   3. Motor único de Sincronización Multidispositivo (Realtime + Visibility + Reconcile)
+   2. Onboarding de selección de módulos en el primer acceso de cada cuenta
+   3. Perfil Ejecutivo vs. Completo sincronizado por usuario
+   4. Arrastre libre 2D de widgets en toda la cuadrícula (Desktop + Móvil)
+   5. Motor único de Sincronización Multidispositivo (Realtime + Visibility)
    ========================================================================== */
 (() => {
   'use strict';
 
   const EXECUTIVE_DEFAULT_HIDDEN = ['parleys-module', 'gaming-module'];
-  const ALL_MODULE_IDS = [
-    'dashboard-module',
-    'life-module',
-    'finance-module',
-    'snippets-module',
-    'parleys-module',
-    'gaming-module'
+  const ENTERPRISE_ONBOARDING_MODULES = [
+    {
+      id: 'dashboard-module',
+      label: 'Resumen Ejecutivo',
+      desc: 'Clima, divisas, enfoque Pomodoro, notas, tareas y recordatorios.'
+    },
+    {
+      id: 'life-module',
+      label: 'Agenda y Correo',
+      desc: 'Calendario unificado, agenda diaria, Google/Outlook y enlaces .ics.'
+    },
+    {
+      id: 'finance-module',
+      label: 'Finanzas y Tesorería',
+      desc: 'Cuentas multi-divisa, movimientos, presupuestos y metas.'
+    },
+    {
+      id: 'snippets-module',
+      label: 'Base Técnica',
+      desc: 'Comandos, consultas SQL, scripts y notas técnicas.'
+    },
+    {
+      id: 'parleys-module',
+      label: 'Análisis Deportivo',
+      desc: 'Cuotas diarias, probabilidades calculadas y simulador.'
+    },
+    {
+      id: 'gaming-module',
+      label: 'Sala Co-Op',
+      desc: 'Biblioteca de juegos, sesiones en grupo y ruleta.'
+    }
   ];
 
   let realtimeChannel = null;
@@ -91,7 +117,134 @@
     }, 1000);
   }
 
-  // Envolver enterApp para impedir acceso a cuentas sin correo verificado
+  /* ------------------------------------------------------------------------
+     3. ONBOARDING OBLIGATORIO DE MÓDULOS EN PRIMER REGISTRO
+     ------------------------------------------------------------------------ */
+  function getOnboardingStorageKey(user) {
+    const uidVal = user?.id || state.user?.id || 'guest';
+    return `zen_onboarding_done_${uidVal}`;
+  }
+
+  function renderEnterpriseOnboardingModal(defaultHidden = EXECUTIVE_DEFAULT_HIDDEN) {
+    const modal = document.getElementById('onboarding-modal');
+    const grid = document.getElementById('onboarding-modules-grid');
+    if (!modal || !grid) return;
+
+    const hiddenSet = new Set(defaultHidden);
+    grid.innerHTML = ENTERPRISE_ONBOARDING_MODULES.map(
+      (m) => `
+      <label class="onboarding-module-option">
+        <input type="checkbox" name="onboard-mod" value="${m.id}" ${!hiddenSet.has(m.id) ? 'checked' : ''} />
+        <div>
+          <span class="onboarding-module-title">${m.label}</span>
+          <span class="onboarding-module-desc">${m.desc}</span>
+        </div>
+      </label>
+    `
+    ).join('');
+
+    modal.classList.remove('hidden');
+  }
+
+  async function evaluateAndShowFirstTimeOnboarding() {
+    if (!state.user) return;
+
+    const localDone = localStorage.getItem(getOnboardingStorageKey(state.user)) === '1';
+    const emailKey = state.user.email ? `zen_pending_onboarding_${state.user.email.toLowerCase()}` : '';
+    const pendingFlag = emailKey ? localStorage.getItem(emailKey) === '1' : false;
+
+    if (state.onboardingDone === true || (localDone && !pendingFlag)) return;
+
+    try {
+      const { data } = await sb
+        .from('profiles')
+        .select('widget_sizes')
+        .eq('id', state.user.id)
+        .maybeSingle();
+
+      const remoteDone = data?.widget_sizes?._prefs?.onboardingDone === true;
+      if (remoteDone && !pendingFlag) {
+        state.onboardingDone = true;
+        localStorage.setItem(getOnboardingStorageKey(state.user), '1');
+        return;
+      }
+    } catch (_) {}
+
+    const initialHidden =
+      Array.isArray(state.hiddenModules) && state.hiddenModules.length
+        ? state.hiddenModules
+        : EXECUTIVE_DEFAULT_HIDDEN;
+
+    renderEnterpriseOnboardingModal(initialHidden);
+  }
+
+  const onboardingForm = document.getElementById('onboarding-modules-form');
+  if (onboardingForm) {
+    onboardingForm.addEventListener(
+      'submit',
+      (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const checkedIds = Array.from(
+          onboardingForm.querySelectorAll('input[name="onboard-mod"]:checked')
+        ).map((el) => el.value);
+
+        if (!checkedIds.length) {
+          if (typeof window.showToast === 'function') {
+            window.showToast('Selecciona al menos un módulo para comenzar.');
+          }
+          return;
+        }
+
+        const newHidden = ENTERPRISE_ONBOARDING_MODULES
+          .map((m) => m.id)
+          .filter((id) => !checkedIds.includes(id));
+
+        state.hiddenModules = newHidden;
+        state.onboardingDone = true;
+        state.workspaceMode = newHidden.length === 0 ? 'full' : 'executive';
+
+        try {
+          localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(newHidden));
+          localStorage.setItem(getOnboardingStorageKey(state.user), '1');
+          if (state.user?.email) {
+            localStorage.removeItem(`zen_pending_onboarding_${state.user.email.toLowerCase()}`);
+          }
+        } catch (_) {}
+
+        if (typeof window.saveHiddenModules === 'function') {
+          window.saveHiddenModules();
+        }
+        applyWorkspaceModeUI();
+        window.syncProfileToSupabase();
+
+        const modal = document.getElementById('onboarding-modal');
+        if (modal) modal.classList.add('hidden');
+        if (typeof window.showToast === 'function') {
+          window.showToast(`Espacio configurado con ${checkedIds.length} módulo(s) activo(s).`);
+        }
+      },
+      true
+    );
+  }
+
+  document.getElementById('onboarding-select-all-btn')?.addEventListener('click', () => {
+    document.querySelectorAll('#onboarding-modules-grid input[name="onboard-mod"]').forEach((cb) => {
+      cb.checked = true;
+    });
+  });
+
+  document.getElementById('onboarding-select-exec-btn')?.addEventListener('click', () => {
+    const execSet = new Set(EXECUTIVE_DEFAULT_HIDDEN);
+    document.querySelectorAll('#onboarding-modules-grid input[name="onboard-mod"]').forEach((cb) => {
+      cb.checked = !execSet.has(cb.value);
+    });
+  });
+
+  /* ------------------------------------------------------------------------
+     4. GUARDIA DE ENTRADA + INTERCEPCIÓN DE REGISTRO/LOGIN
+     ------------------------------------------------------------------------ */
   if (typeof window.enterApp === 'function') {
     const originalEnterApp = window.enterApp;
     window.enterApp = async function guardedEnterApp(user) {
@@ -112,10 +265,10 @@
       applyWorkspaceModeUI();
       setupRealtimeSync(user.id);
       initCollapsibleWidgetForms();
+      await evaluateAndShowFirstTimeOnboarding();
     };
   }
 
-  // Interceptar el envío del formulario de registro/login con emailRedirectTo explícito
   const authForm = document.getElementById('auth-form');
   if (authForm) {
     authForm.addEventListener(
@@ -198,7 +351,6 @@
     );
   }
 
-  // Botones de la pantalla de verificación
   document.getElementById('resend-verification-btn')?.addEventListener('click', async () => {
     const okEl = document.getElementById('verify-feedback-msg');
     const errEl = document.getElementById('verify-error-msg');
@@ -255,7 +407,7 @@
   });
 
   /* ------------------------------------------------------------------------
-     3. MODO EJECUTIVO VS. COMPLETO + LIMPIEZA VISUAL DE FORMULARIOS
+     5. MODO EJECUTIVO VS. COMPLETO + LIMPIEZA VISUAL DE FORMULARIOS
      ------------------------------------------------------------------------ */
   function getUserModulesStorageKey() {
     return state.user?.id ? `zen_hidden_modules_${state.user.id}` : 'zen_hidden_modules_guest';
@@ -265,7 +417,7 @@
     const mode = state.workspaceMode || 'executive';
     const isExecutive = mode === 'executive';
 
-    if (!Array.isArray(state.hiddenModules) || !state.hiddenModules.length) {
+    if (!Array.isArray(state.hiddenModules)) {
       try {
         const stored = JSON.parse(localStorage.getItem(getUserModulesStorageKey()) || 'null');
         state.hiddenModules = Array.isArray(stored)
@@ -290,7 +442,8 @@
     }
 
     if (hiddenSet.has(state.activeModule) && typeof window.switchModule === 'function') {
-      window.switchModule('dashboard-module');
+      const firstVisible = ENTERPRISE_ONBOARDING_MODULES.find((m) => !hiddenSet.has(m.id));
+      if (firstVisible) window.switchModule(firstVisible.id);
     }
   }
 
@@ -312,7 +465,6 @@
     }
   });
 
-  // Colapsar formularios secundarios de widgets detrás de un botón "+ Agregar"
   function initCollapsibleWidgetForms() {
     const formIds = ['habit-form', 'link-form', 'todo-form', 'reminder-form'];
     formIds.forEach((id) => {
@@ -336,7 +488,229 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. SINCRONIZACIÓN ATÓMICA DE PERFIL (ELIMINA RACE CONDITIONS EN profiles)
+     6. MOTOR DE ARRASTRE LIBRE 2D EN TODA LA CUADRÍCULA (BENTO GRID)
+     ------------------------------------------------------------------------ */
+  function initFree2DBentoDragAndDrop() {
+    if (window.__zenFree2DDndInstalled) return;
+    window.__zenFree2DDndInstalled = true;
+
+    const INTERACTIVE_SELECTOR = [
+      'button',
+      'a',
+      'input',
+      'select',
+      'textarea',
+      'label',
+      '[contenteditable="true"]',
+      '.odd-chip',
+      '.resize-btn',
+      '.hide-widget-btn',
+      '.no-drag'
+    ].join(',');
+
+    const dragState = {
+      pending: false,
+      active: false,
+      pointerId: null,
+      widget: null,
+      zone: null,
+      ghost: null,
+      startX: 0,
+      startY: 0,
+      offsetX: 0,
+      offsetY: 0,
+      lastX: 0,
+      lastY: 0,
+      scrollRaf: null
+    };
+
+    function runAutoScroll() {
+      if (!dragState.active) return;
+      const edge = 75;
+      const vh = window.innerHeight;
+      if (dragState.lastY < edge) {
+        window.scrollBy(0, -14);
+      } else if (dragState.lastY > vh - edge) {
+        window.scrollBy(0, 14);
+      }
+      dragState.scrollRaf = requestAnimationFrame(runAutoScroll);
+    }
+
+    function cleanupDrag(commit = false) {
+      if (dragState.scrollRaf) cancelAnimationFrame(dragState.scrollRaf);
+      if (dragState.ghost) dragState.ghost.remove();
+
+      if (dragState.widget) {
+        dragState.widget.classList.remove('dragging');
+        if (dragState.active) {
+          dragState.widget.classList.add('drop-settle');
+          const settled = dragState.widget;
+          setTimeout(() => settled.classList.remove('drop-settle'), 360);
+        }
+      }
+
+      if (dragState.zone) {
+        dragState.zone.classList.remove('dropzone-active', 'is-reordering');
+        if (commit && dragState.active && typeof window.persistModuleLayout === 'function') {
+          window.persistModuleLayout(dragState.zone);
+        }
+      }
+
+      dragState.pending = false;
+      dragState.active = false;
+      dragState.pointerId = null;
+      dragState.widget = null;
+      dragState.zone = null;
+      dragState.ghost = null;
+      dragState.scrollRaf = null;
+    }
+
+    function findTargetInsertion(zone, draggedWidget, clientX, clientY) {
+      const visibleCards = Array.from(zone.querySelectorAll(':scope > .zen-widget:not(.hidden)'));
+      const others = visibleCards.filter((el) => el !== draggedWidget);
+      if (!others.length) return null;
+
+      // 1. Detección directa bajo el puntero (gracias a pointer-events: none en .dragging)
+      const directEl = document.elementFromPoint(clientX, clientY)?.closest('.zen-widget');
+      if (directEl && directEl !== draggedWidget && directEl.parentElement === zone) {
+        const rect = directEl.getBoundingClientRect();
+        const isAfter =
+          clientY > rect.top + rect.height * 0.62 ||
+          (clientY >= rect.top + rect.height * 0.25 && clientX > rect.left + rect.width * 0.52);
+        return { ref: directEl, after: isAfter };
+      }
+
+      // 2. Detección espacial 2D cuando el puntero cruza espacios entre filas o columnas
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const card of others) {
+        const r = card.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dist = Math.hypot(dx, dy * 1.15);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { card, rect: r };
+        }
+      }
+
+      if (!best) return null;
+      const { card, rect } = best;
+      const sameRowBand = clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
+      const isAfter = sameRowBand
+        ? clientX > rect.left + rect.width * 0.5
+        : clientY > rect.top + rect.height * 0.5;
+
+      return { ref: card, after: isAfter };
+    }
+
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button !== 0) return;
+        const isMobile = window.innerWidth <= 768;
+        if (isMobile && !document.body.classList.contains('board-edit-mode')) return;
+
+        const widget = e.target.closest('.zen-widget');
+        const zone = widget?.closest('.module-dropzone');
+        if (!widget || !zone) return;
+        if (e.target.closest(INTERACTIVE_SELECTOR)) return;
+
+        e.stopImmediatePropagation();
+        cleanupDrag(false);
+
+        dragState.pending = true;
+        dragState.pointerId = e.pointerId;
+        dragState.widget = widget;
+        dragState.zone = zone;
+        dragState.startX = e.clientX;
+        dragState.startY = e.clientY;
+        dragState.lastX = e.clientX;
+        dragState.lastY = e.clientY;
+      },
+      true
+    );
+
+    document.addEventListener(
+      'pointermove',
+      (e) => {
+        if ((!dragState.pending && !dragState.active) || e.pointerId !== dragState.pointerId) return;
+        e.stopImmediatePropagation();
+
+        if (dragState.pending && !dragState.active) {
+          const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+          if (dist < 6) return;
+
+          window.getSelection?.()?.removeAllRanges();
+          const rect = dragState.widget.getBoundingClientRect();
+          const ghost = dragState.widget.cloneNode(true);
+          ghost.classList.add('zen-touch-ghost');
+          ghost.style.width = `${rect.width}px`;
+          ghost.style.height = `${rect.height}px`;
+          ghost.style.left = `${rect.left}px`;
+          ghost.style.top = `${rect.top}px`;
+          document.body.appendChild(ghost);
+
+          dragState.pending = false;
+          dragState.active = true;
+          dragState.ghost = ghost;
+          dragState.offsetX = dragState.startX - rect.left;
+          dragState.offsetY = dragState.startY - rect.top;
+
+          dragState.widget.classList.add('dragging');
+          dragState.zone.classList.add('dropzone-active', 'is-reordering');
+          dragState.scrollRaf = requestAnimationFrame(runAutoScroll);
+        }
+
+        if (!dragState.active || !dragState.ghost) return;
+        e.preventDefault();
+
+        dragState.lastX = e.clientX;
+        dragState.lastY = e.clientY;
+        dragState.ghost.style.left = `${e.clientX - dragState.offsetX}px`;
+        dragState.ghost.style.top = `${e.clientY - dragState.offsetY}px`;
+
+        const placement = findTargetInsertion(dragState.zone, dragState.widget, e.clientX, e.clientY);
+        if (!placement || !placement.ref) return;
+
+        const desiredNextSibling = placement.after ? placement.ref.nextSibling : placement.ref;
+        if (desiredNextSibling !== dragState.widget && dragState.widget.nextSibling !== desiredNextSibling) {
+          dragState.zone.insertBefore(dragState.widget, desiredNextSibling);
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      'pointerup',
+      (e) => {
+        if ((dragState.pending || dragState.active) && e.pointerId === dragState.pointerId) {
+          e.stopImmediatePropagation();
+          cleanupDrag(true);
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      'pointercancel',
+      (e) => {
+        if ((dragState.pending || dragState.active) && e.pointerId === dragState.pointerId) {
+          e.stopImmediatePropagation();
+          cleanupDrag(false);
+        }
+      },
+      true
+    );
+  }
+
+  initFree2DBentoDragAndDrop();
+
+  /* ------------------------------------------------------------------------
+     7. SINCRONIZACIÓN ATÓMICA DE PERFIL (ELIMINA RACE CONDITIONS EN profiles)
      ------------------------------------------------------------------------ */
   window.syncProfileToSupabase = function unifiedAtomicProfileSync() {
     if (typeof window.saveLocalPrefs === 'function') window.saveLocalPrefs();
@@ -413,7 +787,7 @@
   };
 
   /* ------------------------------------------------------------------------
-     5. CONCILIACIÓN COMPLETA MULTIDISPOSITIVO (INCLUYE BORRADOS Y REALTIME)
+     8. CONCILIACIÓN COMPLETA MULTIDISPOSITIVO (INCLUYE BORRADOS Y REALTIME)
      ------------------------------------------------------------------------ */
   async function pullFullCloudSnapshot(silent = true) {
     if (!state.user || isPullingCloud || !navigator.onLine) return;
@@ -438,6 +812,7 @@
         if (typeof pr.scratchpad === 'string') state.scratchpad = pr.scratchpad;
         if (Array.isArray(pr.habits) && pr.habits.length) state.habits = pr.habits;
         if (prefs.workspaceMode) state.workspaceMode = prefs.workspaceMode;
+        if (typeof prefs.onboardingDone === 'boolean') state.onboardingDone = prefs.onboardingDone;
         if (Array.isArray(prefs.hiddenModules)) {
           state.hiddenModules = prefs.hiddenModules;
           localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(prefs.hiddenModules));
@@ -507,7 +882,6 @@
         }));
       }
 
-      // Re-renderizar vistas activas con datos frescos
       if (typeof window.renderTodos === 'function') window.renderTodos();
       if (typeof window.renderReminders === 'function') window.renderReminders();
       if (typeof window.renderLinks === 'function') window.renderLinks();
@@ -562,7 +936,6 @@
     });
   }
 
-  // Re-sincronizar automáticamente al cambiar de pestaña/app o recuperar red
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.user) {
       pullFullCloudSnapshot(false);
@@ -578,7 +951,6 @@
     setSyncIndicator('offline', 'Sin conexión · Local');
   });
 
-  // Limpiar canal Realtime al cerrar sesión
   document.getElementById('logout-btn')?.addEventListener('click', () => {
     if (realtimeChannel) {
       sb.removeChannel(realtimeChannel);
