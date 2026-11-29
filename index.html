@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Zen Deck" />
-  <title>Zen Deck — By Ralz</title>
+  <title>Zen Deck Enterprise · Global Operations &amp; Treasury</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./logo.png" />
@@ -21,7 +21,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
-</head>
 <body data-module-theme="dashboard">
 
   <!-- ==========================================
@@ -31,9 +30,9 @@
     <div class="glass-card auth-card">
       <div class="auth-brand">
         <img src="./logo.png" alt="Zen Deck Logo" class="brand-logo-auth" />
-        <span class="glass-pill">Zen Deck · Ralz</span>
-        <h1 id="auth-title">Iniciar Sesión</h1>
-        <p id="auth-subtitle" class="muted-text">Accede a tu espacio de trabajo sincronizado</p>
+        <span class="glass-pill">ZEN DECK ENTERPRISE · SOC2-READY</span>
+        <h1 id="auth-title">Acceso Corporativo</h1>
+        <p id="auth-subtitle" class="muted-text">Plataforma Unificada de Operaciones, Tesorería e Ingeniería</p>
       </div>
 
       <form id="auth-form" class="glass-form">
@@ -44,7 +43,7 @@
 
         <div class="input-group">
           <label for="email">Correo electrónico</label>
-          <input type="email" id="email" placeholder="nombre@ejemplo.com" required />
+          <input type="email" id="email" placeholder="nombre@empresa.com" required />
         </div>
 
         <div class="input-group">
@@ -56,7 +55,7 @@
         <p id="auth-success" class="success-msg hidden"></p>
 
         <button type="submit" id="auth-submit-btn" class="glass-btn primary hover-glass">
-          Entrar al Panel
+          Iniciar Sesión Corporativa
         </button>
 
         <div style="text-align: center; margin-top: 0.25rem;">
@@ -122,6 +121,11 @@
             </span>
           </div>
           <p id="current-date" class="muted-text"></p>
+          <div id="enterprise-tz-strip" class="enterprise-tz-strip" aria-label="Husos horarios corporativos">
+            <span class="tz-chip" title="Sede Central (CST)"><span class="tz-code">HQ·CST</span> <strong id="tz-clock-local">--:--</strong></span>
+            <span class="tz-chip" title="New York / East Coast (EST)"><span class="tz-code">NYC·EST</span> <strong id="tz-clock-nyc">--:--</strong></span>
+            <span class="tz-chip" title="London / EMEA (UTC)"><span class="tz-code">LON·UTC</span> <strong id="tz-clock-lon">--:--</strong></span>
+          </div>
         </div>
       </div>
 
@@ -148,6 +152,17 @@
         </button>
         <button type="button" id="open-password-modal-btn" class="icon-btn hover-glass" title="Seguridad y contraseña" aria-label="Seguridad y contraseña">
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        </button>
+        <button type="button" id="open-cmd-palette-btn" class="glass-btn hover-glass" title="Paleta de Comandos Ejecutivos (Ctrl+K)">
+          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>⌘K</span>
+        </button>
+        <button type="button" id="export-executive-snapshot-btn" class="glass-btn hover-glass" title="Descargar Snapshot Ejecutivo Auditado (JSON)">
+          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Snapshot</span>
+        </button>
+        <button type="button" id="print-executive-report-btn" class="icon-btn hover-glass" title="Imprimir / Exportar Reporte Ejecutivo PDF" aria-label="Imprimir Reporte Ejecutivo">
+          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         </button>
         <button type="button" id="logout-btn" class="glass-btn danger hover-glass">Salir</button>
       </div>
@@ -417,8 +432,8 @@
       <div class="glass-card module-banner-card">
         <div class="banner-top-row">
           <div>
-            <h2>Panel de Vida</h2>
-            <p class="muted-text">Bandeja y agenda unificadas: Gmail, Microsoft Outlook y Apple Calendar (.ics)</p>
+            <h2>Comunicaciones &amp; Agenda</h2>
+            <p class="muted-text">Bandeja ejecutiva y calendario corporativo sincronizado: Google Workspace, Microsoft 365 y Apple (.ics)</p>
           </div>
 
           <div class="pill-group">
@@ -530,8 +545,8 @@
       <div class="glass-card module-banner-card">
         <div class="banner-top-row">
           <div>
-            <h2>Asesor Financiero</h2>
-            <p class="muted-text">Control patrimonial, flujo de efectivo y pagos planificados multimoneda</p>
+            <h2>Tesorería &amp; Control</h2>
+            <p class="muted-text">Liquidez consolidada, flujo de caja, centros de costo y obligaciones programadas multimoneda</p>
           </div>
 
           <div class="finance-toolbar">
@@ -560,7 +575,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Patrimonio Neto</h3>
+              <h3>Liquidez Consolidada</h3>
               <span id="fin-kpi-accounts-count" class="glass-pill">0 cuentas</span>
             </div>
             <div class="header-controls">
@@ -647,7 +662,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Estructura de Gastos</h3>
+              <h3>Centros de Costo</h3>
               <span id="fin-donut-period-label" class="glass-pill">ÚLTIMOS 30D</span>
             </div>
             <div class="header-controls">
@@ -771,7 +786,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Pagos Planificados</h3>
+              <h3>Obligaciones Programadas</h3>
             </div>
             <div class="header-controls">
               <button type="button" id="toggle-new-plan-form-btn" class="icon-btn">+ Nuevo</button>
@@ -832,7 +847,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Historial de Movimientos</h3>
+              <h3>Libro Mayor de Movimientos</h3>
               <span id="fin-history-count" class="glass-pill">0</span>
             </div>
             <div class="header-controls">
@@ -853,7 +868,7 @@
       <div class="glass-card parleys-header-card">
         <div class="banner-top-row">
           <div>
-            <h2>Parleys &amp; Probabilidades</h2>
+            <h2>Modelado Probabilístico &amp; Cuotas</h2>
             <p id="parleys-last-update" class="muted-text">Actualizado: --</p>
           </div>
           <button type="button" id="refresh-parleys-btn" class="glass-btn">
@@ -941,7 +956,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Biblioteca &amp; Backlog</h3>
+              <h3>Catálogo de Dinámicas &amp; Actividades</h3>
               <span id="gaming-count-pill" class="glass-pill">0 juegos</span>
             </div>
             <div class="header-controls">
@@ -984,7 +999,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Ruleta Co-Op</h3>
+              <h3>Selector Aleatorio de Sesión</h3>
               <span class="glass-pill">Grupo</span>
             </div>
             <div class="header-controls">
@@ -1032,7 +1047,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Sesión de Juego</h3>
+              <h3>Control de Tiempo de Sesión</h3>
               <span id="gaming-total-hours-pill" class="glass-pill">0.0h total</span>
             </div>
             <div class="header-controls">
@@ -1077,7 +1092,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Sala Co-Op &amp; Equipos</h3>
+              <h3>Integración de Equipos (Team Building)</h3>
               <span class="glass-pill">Discord</span>
             </div>
             <div class="header-controls">
@@ -1129,7 +1144,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Guardar Snippet</h3>
+              <h3>Nuevo Runbook / SOP</h3>
               <span class="glass-pill">Ctrl+K</span>
             </div>
             <div class="header-controls">
@@ -1152,7 +1167,7 @@
             </div>
             <textarea id="snippet-code-input" rows="4" style="font-family: var(--font-mono); font-size: 0.82rem;" placeholder="Pega aquí tu comando, consulta SQL o script..." required></textarea>
             <input type="text" id="snippet-notes-input" placeholder="Nota breve de uso o solución (opcional)..." />
-            <button type="submit" class="glass-btn primary hover-glass">Guardar en Bitácora</button>
+            <button type="submit" class="glass-btn primary hover-glass">Publicar en Repositorio</button>
           </form>
         </article>
 
@@ -1161,7 +1176,7 @@
           <div class="widget-header">
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Bóveda de Snippets</h3>
+              <h3>Repositorio de Runbooks &amp; Automatización</h3>
               <span id="snippets-count-pill" class="glass-pill">0 items</span>
               <button type="button" id="export-snippets-btn" class="glass-btn" style="padding:0.2rem 0.55rem; font-size:0.73rem;">Respaldo JSON</button>
             </div>
@@ -1181,6 +1196,34 @@
           </div>
 
           <div id="snippets-list" class="snippets-vault-list"></div>
+        </article>
+
+        <!-- WIDGET S3: MONITOR SLA & SALUD DE ENDPOINTS -->
+        <article class="glass-card widget-card hover-glass zen-widget size-2x1" draggable="true" data-widget-id="snippets-sla-monitor" data-widget-title="Monitor SLA & Endpoints" data-default-size="2x1">
+          <div class="widget-header">
+            <div class="header-title-group">
+              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
+              <h3>Monitor SLA &amp; Salud de Endpoints</h3>
+              <span id="sla-summary-pill" class="glass-pill">0 activos</span>
+            </div>
+            <div class="header-controls">
+              <button type="button" id="sla-ping-all-btn" class="glass-btn primary" style="padding:0.22rem 0.6rem; font-size:0.74rem;">Verificar SLA</button>
+              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="snippets-sla-monitor" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+            </div>
+          </div>
+
+          <form id="sla-endpoint-form" class="inline-form" style="flex-wrap:wrap; margin-bottom:0.65rem;">
+            <input type="text" id="sla-name-input" placeholder="Servicio (ej. API Producción / ERP)" style="flex:1; min-width:150px;" required />
+            <input type="url" id="sla-url-input" placeholder="https://api.empresa.com/health" style="flex:2; min-width:210px;" required />
+            <select id="sla-env-select" style="max-width:120px;">
+              <option value="PROD">PROD</option>
+              <option value="STAGING">STAGING</option>
+              <option value="INFRA">INFRA</option>
+            </select>
+            <button type="submit" class="glass-btn primary">+ Monitorear</button>
+          </form>
+
+          <ul id="sla-endpoints-list" class="glass-list"></ul>
         </article>
       </div>
     </section>
@@ -1582,6 +1625,7 @@
   <script src="./modules/parleys.js" defer></script>
   <script src="./modules/gaming.js" defer></script>
   <script src="./modules/snippets.js" defer></script>
+  <script src="./modules/enterprise-ops.js" defer></script>
   <script src="./zen-enterprise-sync.js" defer></script>
 </body>
 </html>

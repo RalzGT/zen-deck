@@ -1,7 +1,7 @@
 {
-  "name": "Zen Deck - By Ralz",
-  "short_name": "Zen Deck",
-  "description": "Panel personal unificado: productividad, correo, calendario, finanzas y pronósticos.",
+  "name": "Zen Deck Enterprise",
+  "short_name": "Zen Enterprise",
+  "description": "Plataforma corporativa unificada de operaciones globales, tesorería multimoneda e ingeniería.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

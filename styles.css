@@ -2757,3 +2757,93 @@ body {
     flex: 1 1 100%;
   }
 }
+/* ==========================================================================
+   CAPA VISUAL CORPORATIVA MULTINACIONAL (TABULAR KPI, TZ BAR, SLA, PRINT)
+   ========================================================================== */
+.kpi-value,
+.tz-chip strong,
+.sla-badge,
+#pomo-display,
+#gaming-session-timer,
+#fin-networth-total,
+#fin-cashflow-net {
+  font-variant-numeric: tabular-nums;
+}
+
+.enterprise-tz-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.tz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.71rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-secondary);
+}
+
+.tz-chip .tz-code {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sla-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.sla-badge.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.sla-badge.is-down {
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .topbar-actions,
+  .module-nav,
+  .header-controls,
+  .drag-handle,
+  .ambient-orb,
+  form,
+  button {
+    display: none !important;
+  }
+  .glass-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .muted-text {
+    color: #475569 !important;
+  }
+}

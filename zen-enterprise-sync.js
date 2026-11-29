@@ -33,12 +33,12 @@
     },
     {
       id: 'parleys-module',
-      label: 'Análisis Deportivo',
+      label: 'Modelado Probabilístico',
       desc: 'Cuotas diarias, probabilidades calculadas y simulador.'
     },
     {
       id: 'gaming-module',
-      label: 'Sala Co-Op',
+      label: 'Integración de Equipos',
       desc: 'Biblioteca de juegos, sesiones en grupo y ruleta.'
     }
   ];
