@@ -40,8 +40,19 @@
     return localStorage.getItem(LOCK_KEY) === 'true';
   }
 
+  function syncWidgetsDraggableAttr(locked) {
+    document.querySelectorAll('.zen-widget').forEach((w) => {
+      w.setAttribute('draggable', locked ? 'false' : 'true');
+    });
+  }
+
   function applyLayoutLockState(locked) {
     document.body.classList.toggle('layout-locked', locked);
+    syncWidgetsDraggableAttr(locked);
+    if (locked) {
+      document.dispatchEvent(new Event('dragend'));
+    }
+
     const btn = document.getElementById('toggle-layout-lock-btn');
     if (btn) {
       btn.classList.toggle('is-locked', locked);
@@ -50,6 +61,11 @@
         : 'Bloquear posición de widgets para evitar movimientos accidentales';
       const label = btn.querySelector('span');
       if (label) label.textContent = locked ? 'Vista Fija' : 'Fijar Vista';
+    }
+
+    const mobileLockLabel = document.getElementById('mobile-lock-label');
+    if (mobileLockLabel) {
+      mobileLockLabel.textContent = locked ? 'Desbloquear vista' : 'Fijar vista (evitar mover)';
     }
   }
 
@@ -523,7 +539,102 @@
     document.getElementById('guided-tour-modal')?.classList.remove('hidden');
   }
 
+
+  /* --------------------------------------------------------------------------
+     7. NAVEGACIÓN MÓVIL INFERIOR Y MENÚ RÁPIDO EN CELULAR
+     -------------------------------------------------------------------------- */
+  const MOBILE_TAB_META = {
+    'dashboard-module': {
+      label: 'Inicio',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>'
+    },
+    'life-module': {
+      label: 'Agenda',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'
+    },
+    'finance-module': {
+      label: 'Finanzas',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>'
+    },
+    'snippets-module': {
+      label: 'Plantillas',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>'
+    },
+    'parleys-module': {
+      label: 'Deportes',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>'
+    },
+    'gaming-module': {
+      label: 'Sala',
+      icon: '<svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>'
+    }
+  };
+
+  function syncMobileBottomNav() {
+    const bar = document.getElementById('mobile-bottom-nav');
+    const topNav = document.querySelector('.module-nav');
+    if (!bar || !topNav) return;
+
+    const pills = Array.from(topNav.querySelectorAll('.nav-pill')).filter((p) => !p.classList.contains('hidden'));
+    bar.innerHTML = pills
+      .map((p) => {
+        const target = p.dataset.target;
+        const meta = MOBILE_TAB_META[target] || { label: p.textContent.trim(), icon: '' };
+        const isActive = p.classList.contains('active');
+        return `
+          <button type="button" class="mobile-tab-btn ${isActive ? 'active' : ''}" data-mobile-target="${target}">
+            ${meta.icon}
+            <span>${meta.label}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function initMobileExperience() {
+    syncMobileBottomNav();
+
+    const topNav = document.querySelector('.module-nav');
+    if (topNav) {
+      const obs = new MutationObserver(() => syncMobileBottomNav());
+      obs.observe(topNav, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    }
+
+    // Re-sincronizar draggable después de cargas diferidas
+    setTimeout(() => syncWidgetsDraggableAttr(isLayoutLocked()), 800);
+    setTimeout(() => syncWidgetsDraggableAttr(isLayoutLocked()), 2500);
+
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-mobile-target]');
+      if (tabBtn) {
+        const targetId = tabBtn.dataset.mobileTarget;
+        const desktopPill = document.querySelector(`.module-nav .nav-pill[data-target="${targetId}"]`);
+        if (desktopPill) desktopPill.click();
+        syncMobileBottomNav();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (e.target.closest('#mobile-more-menu-btn')) {
+        document.getElementById('mobile-more-sheet')?.classList.toggle('hidden');
+        return;
+      }
+
+      const sheetAction = e.target.closest('[data-mobile-proxy]');
+      if (sheetAction) {
+        const targetSelector = sheetAction.dataset.mobileProxy;
+        document.getElementById('mobile-more-sheet')?.classList.add('hidden');
+        document.querySelector(targetSelector)?.click();
+        return;
+      }
+
+      if (e.target.id === 'mobile-more-sheet') {
+        e.target.classList.add('hidden');
+      }
+    });
+  }
   function initUxAssistant() {
+    initMobileExperience();
     initLayoutLock();
     initExcelPasteMode();
     injectWidgetHelpButtons();

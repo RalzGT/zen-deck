@@ -993,10 +993,12 @@ function applySavedLayout() {
       });
     }
 
+    const isLocked = document.body.classList.contains('layout-locked');
     $$('.zen-widget', zone).forEach((el) => {
       const id = el.dataset.widgetId;
       const hidden = Array.isArray(saved.hidden) && saved.hidden.includes(id);
       el.classList.toggle('hidden', hidden);
+      el.setAttribute('draggable', isLocked ? 'false' : 'true');
       const size = saved.sizes?.[id] || el.dataset.defaultSize || '1x1';
       setWidgetSize(el, size);
     });
@@ -1070,6 +1072,10 @@ function initDragAndDrop() {
   let lastDesktopTarget = null;
 
   document.addEventListener('dragstart', (e) => {
+    if (document.body.classList.contains('layout-locked')) {
+      e.preventDefault();
+      return;
+    }
     const widget = e.target.closest('.zen-widget');
     if (!widget || touchState.active) {
       e.preventDefault();
@@ -1087,7 +1093,7 @@ function initDragAndDrop() {
   });
 
   document.addEventListener('dragover', (e) => {
-    if (!draggedEl) return;
+    if (document.body.classList.contains('layout-locked') || !draggedEl) return;
     const zone = e.target.closest('.module-dropzone');
     if (!zone || draggedEl.parentElement !== zone) return;
     e.preventDefault();
@@ -1156,7 +1162,8 @@ function initDragAndDrop() {
     $$('.module-dropzone.dropzone-active').forEach((el) => el.classList.remove('dropzone-active'));
 
     if (touchState.widget) {
-      touchState.widget.setAttribute('draggable', 'true');
+      const locked = document.body.classList.contains('layout-locked');
+      touchState.widget.setAttribute('draggable', locked ? 'false' : 'true');
     }
     if (touchState.handle && touchState.pointerId !== null) {
       try {
@@ -1195,6 +1202,7 @@ function initDragAndDrop() {
   }
 
   document.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('layout-locked')) return;
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     const handle = e.target.closest('.drag-handle');
     if (!handle) return;
@@ -3581,10 +3589,12 @@ applySavedLayout = function () {
       });
     }
 
+    const isLocked = document.body.classList.contains('layout-locked');
     $$('.zen-widget', zone).forEach((el) => {
       const id = el.dataset.widgetId;
       const hidden = Array.isArray(saved.hidden) && saved.hidden.includes(id);
       el.classList.toggle('hidden', hidden);
+      el.setAttribute('draggable', isLocked ? 'false' : 'true');
       const size = saved.sizes?.[id] || el.dataset.defaultSize || '1x1';
       setWidgetSize(el, size);
     });
