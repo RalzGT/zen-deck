@@ -387,23 +387,29 @@ def main():
     all_matches = []
     all_completed = {}
     seen_ids = set()
+    from concurrent.futures import ThreadPoolExecutor
+
     odds_cache = {}
+    if odds_api_key:
+        unique_odds_keys = {lg.get("odds_key") for lg in LEAGUES if lg.get("odds_key")}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {k: pool.submit(fetch_bookmaker_odds, k, odds_api_key) for k in unique_odds_keys}
+            odds_cache = {k: fut.result() for k, fut in futures.items()}
+
     failed_leagues = []
 
-    for lg in LEAGUES:
-        o_key = lg.get("odds_key")
-        if o_key and odds_api_key and o_key not in odds_cache:
-            odds_cache[o_key] = fetch_bookmaker_odds(o_key, odds_api_key)
-        bm_lookup = odds_cache.get(o_key, {})
+    def _fetch_one(lg):
+        bm_lookup = odds_cache.get(lg.get("odds_key"), {})
+        return lg, fetch_league_scoreboard(lg["slug"], lg["name"], date_range, bm_lookup)
 
-        lg_matches, lg_completed, ok = fetch_league_scoreboard(
-            lg["slug"], lg["name"], date_range, bm_lookup
-        )
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(_fetch_one, LEAGUES))
+
+    for lg, (lg_matches, lg_completed, ok) in results:
         all_completed.update(lg_completed)
 
         if not ok:
             failed_leagues.append(lg["name"])
-            # Conservar partidos vigentes de esa liga desde el respaldo anterior
             prev_lg = [
                 m for m in prev_payload.get("matches", [])
                 if m.get("league") == lg["name"] and m.get("id") not in seen_ids

@@ -700,6 +700,7 @@ select option {
   flex-direction: column;
   gap: 0.8rem;
   min-height: var(--widget-min-height);
+  contain: layout style;
   animation: zenCascade 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(var(--stagger, 0) * 32ms);
 }

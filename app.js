@@ -959,10 +959,16 @@ async function enterApp(user) {
       syncOutlookData();
     }
 
-    fetchExchangeRates();
-    fetchWeather();
-    loadParleys();
-    refreshIcsSources();
+    Promise.allSettled([fetchExchangeRates(), fetchWeather()]);
+    const runDeferredModules = () => {
+      loadParleys();
+      refreshIcsSources();
+    };
+    if ('requestIdleCallback' in window) {
+      requestIdleCallback(runDeferredModules, { timeout: 1800 });
+    } else {
+      setTimeout(runDeferredModules, 300);
+    }
   } finally {
     state.bootingUserId = null;
   }
@@ -7689,39 +7695,50 @@ buildCommandItems = function (query = '') {
   return [...base, ...matchedExtra].slice(0, 16);
 };
 
-// Sincronizar hiddenModules, ruleta manual y sala Co-Op en profiles.widget_sizes._prefs
-const _origLoadUserStateModules = loadUserState;
-loadUserState = async function () {
-  await _origLoadUserStateModules();
-  if (state.user) {
+// Sincronización unificada de preferencias en profiles.widget_sizes._prefs
+function applyRemoteWidgetPrefs(prefs) {
+  if (!prefs || typeof prefs !== 'object') return false;
+  if (Array.isArray(prefs.hiddenModules)) {
+    state.hiddenModules = prefs.hiddenModules;
+    localStorage.setItem(HIDDEN_MODULES_KEY, JSON.stringify(prefs.hiddenModules));
+  }
+  if (Array.isArray(prefs.rouletteManual)) {
+    state.rouletteManualItems = prefs.rouletteManual;
+    saveLocalRouletteManual();
+  }
+  if (prefs.gamingSquad && typeof prefs.gamingSquad === 'object') {
+    state.gamingSquad = prefs.gamingSquad;
+    saveLocalGamingSquad();
+  }
+  if (prefs.appearance && typeof prefs.appearance === 'object') {
+    applyAppearanceSettings(prefs.appearance);
     try {
-      const { data } = await sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle();
-      const prefs = data?.widget_sizes?._prefs;
-      if (Array.isArray(prefs?.hiddenModules)) {
-        state.hiddenModules = prefs.hiddenModules;
-        localStorage.setItem(HIDDEN_MODULES_KEY, JSON.stringify(prefs.hiddenModules));
-      }
-      if (Array.isArray(prefs?.rouletteManual)) {
-        state.rouletteManualItems = prefs.rouletteManual;
-        saveLocalRouletteManual();
-      }
-      if (prefs?.gamingSquad && typeof prefs.gamingSquad === 'object') {
-        state.gamingSquad = prefs.gamingSquad;
-        saveLocalGamingSquad();
-      }
+      localStorage.setItem(getLocalAppearanceKey(), JSON.stringify(state.appearance));
     } catch (_) {}
   }
-  applyHiddenModules();
-  renderRouletteManualList();
-  renderGamingSquad();
-  await Promise.all([loadGamingItems(), loadTechSnippets()]);
-};
+  if (prefs.onboardingDone === true) {
+    state.onboardingDone = true;
+  }
+  if (typeof prefs.defaultStartupModule === 'string' && prefs.defaultStartupModule) {
+    state.defaultStartupModule = prefs.defaultStartupModule;
+    try {
+      localStorage.setItem(`zen_startup_mod${getUserStorageSuffix()}`, prefs.defaultStartupModule);
+    } catch (_) {}
+  }
+  if (typeof prefs.lastVisitedModule === 'string' && MODULE_THEMES[prefs.lastVisitedModule]) {
+    state.lastVisitedModule = prefs.lastVisitedModule;
+    try {
+      localStorage.setItem(`zen_last_mod${getUserStorageSuffix()}`, prefs.lastVisitedModule);
+    } catch (_) {}
+  }
+  return true;
+}
 
-const _origSyncProfileModules = syncProfileToSupabase;
-syncProfileToSupabase = function () {
-  _origSyncProfileModules();
+let _prefsSyncTimer = null;
+function scheduleUnifiedPrefsSync() {
   if (!state.user || !state.hydrationComplete) return;
-  setTimeout(async () => {
+  clearTimeout(_prefsSyncTimer);
+  _prefsSyncTimer = setTimeout(async () => {
     try {
       const { data } = await sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle();
       const ws = data?.widget_sizes && typeof data.widget_sizes === 'object' ? data.widget_sizes : {};
@@ -7729,12 +7746,17 @@ syncProfileToSupabase = function () {
         ...(ws._prefs || {}),
         hiddenModules: state.hiddenModules || [],
         rouletteManual: state.rouletteManualItems || [],
-        gamingSquad: state.gamingSquad || {}
+        gamingSquad: state.gamingSquad || {},
+        appearance: state.appearance || DEFAULT_APPEARANCE,
+        reminders: state.reminders || [],
+        onboardingDone: Boolean(state.onboardingDone),
+        defaultStartupModule: state.defaultStartupModule || 'dashboard-module',
+        lastVisitedModule: state.lastVisitedModule || state.activeModule || 'dashboard-module'
       };
       await sb.from('profiles').update({ widget_sizes: ws }).eq('id', state.user.id);
     } catch (_) {}
-  }, 850);
-};
+  }, 900);
+}
 
 applyHiddenModules();
 
@@ -8111,65 +8133,36 @@ $('#onboarding-modules-form')?.addEventListener('submit', (e) => {
   showToast('Preferencias guardadas.');
 });
 
-// Integración en carga y sincronización de perfil
+// Integración en carga y sincronización de perfil (1 sola consulta compartida)
 const _prevLoadUserStateFinal = loadUserState;
 loadUserState = async function () {
   loadLocalAppearanceSettings();
   await _prevLoadUserStateFinal();
 
-  let remoteReminders = [];
   let prefsReminders = [];
   let hasRemotePrefs = false;
 
   if (state.user) {
     try {
-      const [remAllRes, profRes] = await Promise.all([
-        sb.from('reminders').select('*').eq('user_id', state.user.id),
-        sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle()
-      ]);
-
-      if (Array.isArray(remAllRes?.data)) {
-        remoteReminders = remAllRes.data.map((r) => ({
-          id: r.id,
-          title: r.title || '',
-          date: r.remind_at || r.due_date || r.date || ''
-        }));
-      }
-
-      const prefs = profRes?.data?.widget_sizes?._prefs;
-      if (prefs && typeof prefs === 'object') {
+      const { data } = await sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle();
+      const prefs = data?.widget_sizes?._prefs;
+      if (applyRemoteWidgetPrefs(prefs)) {
         hasRemotePrefs = true;
-        if (prefs.appearance && typeof prefs.appearance === 'object') {
-          applyAppearanceSettings(prefs.appearance);
-          try {
-            localStorage.setItem(getLocalAppearanceKey(), JSON.stringify(state.appearance));
-          } catch (_) {}
-        }
         if (Array.isArray(prefs.reminders)) {
           prefsReminders = prefs.reminders;
-        }
-        if (prefs.onboardingDone === true) {
-          state.onboardingDone = true;
-        }
-        if (typeof prefs.defaultStartupModule === 'string' && prefs.defaultStartupModule) {
-          state.defaultStartupModule = prefs.defaultStartupModule;
-          try {
-            localStorage.setItem(`zen_startup_mod${getUserStorageSuffix()}`, prefs.defaultStartupModule);
-          } catch (_) {}
-        }
-        if (typeof prefs.lastVisitedModule === 'string' && MODULE_THEMES[prefs.lastVisitedModule]) {
-          state.lastVisitedModule = prefs.lastVisitedModule;
-          try {
-            localStorage.setItem(`zen_last_mod${getUserStorageSuffix()}`, prefs.lastVisitedModule);
-          } catch (_) {}
         }
       }
     } catch (_) {}
   }
 
+  applyHiddenModules();
+  renderRouletteManualList();
+  renderGamingSquad();
+
   const localReminders = loadLocalRemindersBackup();
-  state.reminders = mergeRemindersLists(remoteReminders, mergeRemindersLists(prefsReminders, localReminders));
+  state.reminders = mergeRemindersLists(state.reminders || [], mergeRemindersLists(prefsReminders, localReminders));
   await persistRemindersBackup();
+  await Promise.all([loadGamingItems(), loadTechSnippets()]);
 
   const emailKey = state.user?.email ? `zen_pending_onboarding_${state.user.email.toLowerCase()}` : '';
   const pendingFlag = emailKey ? localStorage.getItem(emailKey) === '1' : false;
@@ -8209,22 +8202,7 @@ function applyPreferredStartupModule() {
 const _prevSyncProfileFinal = syncProfileToSupabase;
 syncProfileToSupabase = function () {
   _prevSyncProfileFinal();
-  if (!state.user || !state.hydrationComplete) return;
-  setTimeout(async () => {
-    try {
-      const { data } = await sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle();
-      const ws = data?.widget_sizes && typeof data.widget_sizes === 'object' ? data.widget_sizes : {};
-      ws._prefs = {
-        ...(ws._prefs || {}),
-        appearance: state.appearance || DEFAULT_APPEARANCE,
-        reminders: state.reminders || [],
-        onboardingDone: Boolean(state.onboardingDone),
-        defaultStartupModule: state.defaultStartupModule || 'dashboard-module',
-        lastVisitedModule: state.lastVisitedModule || state.activeModule || 'dashboard-module'
-      };
-      await sb.from('profiles').update({ widget_sizes: ws }).eq('id', state.user.id);
-    } catch (_) {}
-  }, 1100);
+  scheduleUnifiedPrefsSync();
 };
 
 /* ==========================================================================
