@@ -1173,3 +1173,57 @@ document.addEventListener('click', (e) => {
   }
 });
 window.renderMonthOverMonthComparison = renderMonthOverMonthComparison;
+
+// --- DISPONIBLE DIARIO EN CABECERA DE FINANZAS ---
+function computeDailyBurnRate(dispCur = state.financeCurrency || 'HNL') {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const remainingDays = Math.max(1, daysInMonth - now.getDate() + 1);
+
+  const totalBalance = (state.accounts || []).reduce(
+    (acc, a) => acc + convertCurrency(Number(a.balance) || 0, a.currency || 'HNL', dispCur),
+    0
+  );
+
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const pendingPlannedExpenses = (state.plannedPayments || [])
+    .filter((p) => p.type === 'expense' && String(p.nextDate || '').startsWith(monthPrefix))
+    .reduce((acc, p) => acc + convertCurrency(Number(p.amount) || 0, p.currency || 'USD', dispCur), 0);
+
+  const savingsReserve = convertCurrency(
+    (Number(state.savingsGoal?.target) || 0) * 0.1,
+    state.savingsGoal?.currency || 'HNL',
+    dispCur
+  );
+
+  const netSpendable = Math.max(0, totalBalance - pendingPlannedExpenses - savingsReserve);
+  return {
+    dailyAvailable: netSpendable / remainingDays,
+    remainingDays,
+    netSpendable
+  };
+}
+
+const _origRenderFinanceModule = renderFinanceModule;
+renderFinanceModule = function () {
+  _origRenderFinanceModule();
+  const dispCur = state.financeCurrency || 'HNL';
+  const burn = computeDailyBurnRate(dispCur);
+  const headerTarget = $('#finance-module .module-header, #finance-module .widget-header');
+  if (headerTarget) {
+    let pill = $('#daily-burn-rate-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'daily-burn-rate-pill';
+      pill.className = 'burn-rate-pill';
+      headerTarget.appendChild(pill);
+    }
+    setSafeText(
+      pill,
+      `Disponible hoy: ${formatMoney(burn.dailyAvailable, dispCur)}/día (${burn.remainingDays}d restantes)`
+    );
+  }
+};
+window.renderFinanceModule = renderFinanceModule;

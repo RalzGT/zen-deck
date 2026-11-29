@@ -1,3 +1,6 @@
+state.techSnippets = Array.isArray(state.techSnippets) ? state.techSnippets : [];
+state.snippetTagFilter = state.snippetTagFilter || 'ALL';
+state.snippetSearch = state.snippetSearch || '';
 // --- 15C. BITÁCORA TÉCNICA & SNIPPETS PARAMETRIZADOS ({{variable}}) ---
 function saveLocalSnippets() {
   try {

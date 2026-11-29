@@ -1,3 +1,5 @@
+state.gamingItems = Array.isArray(state.gamingItems) ? state.gamingItems : [];
+state.gamingFilter = state.gamingFilter || 'ALL';
 // --- 15B. GAMING & CO-OP HUB ---
 function saveLocalGamingItems() {
   try {
