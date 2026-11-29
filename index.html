@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Zen Deck" />
-  <title>Zen Deck Enterprise · Global Operations &amp; Treasury</title>
+  <title>Zen-Deck By Ralz</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./logo.png" />
@@ -30,9 +30,9 @@
     <div class="glass-card auth-card">
       <div class="auth-brand">
         <img src="./logo.png" alt="Zen Deck Logo" class="brand-logo-auth" />
-        <span class="glass-pill">ZEN DECK ENTERPRISE · SOC2-READY</span>
-        <h1 id="auth-title">Acceso Corporativo</h1>
-        <p id="auth-subtitle" class="muted-text">Plataforma Unificada de Operaciones, Tesorería e Ingeniería</p>
+        <span class="glass-pill">Zen-Deck By Ralz</span>
+        <h1 id="auth-title">Iniciar Sesión</h1>
+        <p id="auth-subtitle" class="muted-text hidden"></p>
       </div>
 
       <form id="auth-form" class="glass-form">
@@ -55,7 +55,7 @@
         <p id="auth-success" class="success-msg hidden"></p>
 
         <button type="submit" id="auth-submit-btn" class="glass-btn primary hover-glass">
-          Iniciar Sesión Corporativa
+          Iniciar Sesión
         </button>
 
         <div style="text-align: center; margin-top: 0.25rem;">
@@ -121,11 +121,6 @@
             </span>
           </div>
           <p id="current-date" class="muted-text"></p>
-          <div id="enterprise-tz-strip" class="enterprise-tz-strip" aria-label="Husos horarios corporativos">
-            <span class="tz-chip" title="Sede Central (CST)"><span class="tz-code">HQ·CST</span> <strong id="tz-clock-local">--:--</strong></span>
-            <span class="tz-chip" title="New York / East Coast (EST)"><span class="tz-code">NYC·EST</span> <strong id="tz-clock-nyc">--:--</strong></span>
-            <span class="tz-chip" title="London / EMEA (UTC)"><span class="tz-code">LON·UTC</span> <strong id="tz-clock-lon">--:--</strong></span>
-          </div>
         </div>
       </div>
 
@@ -156,13 +151,6 @@
         <button type="button" id="open-cmd-palette-btn" class="glass-btn hover-glass" title="Paleta de Comandos Ejecutivos (Ctrl+K)">
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span>⌘K</span>
-        </button>
-        <button type="button" id="export-executive-snapshot-btn" class="glass-btn hover-glass" title="Descargar Snapshot Ejecutivo Auditado (JSON)">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Snapshot</span>
-        </button>
-        <button type="button" id="print-executive-report-btn" class="icon-btn hover-glass" title="Imprimir / Exportar Reporte Ejecutivo PDF" aria-label="Imprimir Reporte Ejecutivo">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         </button>
         <button type="button" id="logout-btn" class="glass-btn danger hover-glass">Salir</button>
       </div>

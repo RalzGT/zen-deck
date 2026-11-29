@@ -1,11 +1,10 @@
 /* ==========================================================================
-   ZEN DECK ENTERPRISE — OPERACIONES GLOBALES, MONITOR SLA Y AUDITORÍA
+   ZEN DECK — MONITOR SLA DE ENDPOINTS Y ATAJOS EJECUTIVOS
    ========================================================================== */
 (() => {
   'use strict';
 
   const SLA_STORAGE_KEY = 'zen_enterprise_sla_endpoints_v1';
-  const AUDIT_LOG_KEY = 'zen_enterprise_audit_log_v1';
 
   const DEFAULT_ENDPOINTS = [
     { id: 'ep-supabase', name: 'Supabase Cloud Core', url: 'https://supabase.com', env: 'PROD', status: 'PENDING', latencyMs: null, lastCheck: null },
@@ -26,42 +25,6 @@
     } catch (_) {}
   }
 
-  function recordAuditEvent(action, detail = '') {
-    try {
-      const current = JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]');
-      const entry = {
-        timestamp: new Date().toISOString(),
-        actor: state?.user?.email || 'executive-session',
-        module: state?.activeModule || 'dashboard-module',
-        action,
-        detail
-      };
-      const updated = [entry, ...(Array.isArray(current) ? current : [])].slice(0, 150);
-      localStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(updated));
-    } catch (_) {}
-  }
-
-  /* ------------------------------------------------------------------------
-     1. RELOJ CORPORATIVO MULTI-HUSO HORARIO EN VIVO (CST / EST / UTC)
-     ------------------------------------------------------------------------ */
-  function updateEnterpriseWorldClocks() {
-    const now = new Date();
-    const fmtLocal = new Intl.DateTimeFormat('es-HN', { hour: '2-digit', minute: '2-digit', hour12: false });
-    const fmtNyc = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
-    const fmtLon = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false });
-
-    const elLocal = document.getElementById('tz-clock-local');
-    const elNyc = document.getElementById('tz-clock-nyc');
-    const elLon = document.getElementById('tz-clock-lon');
-
-    if (elLocal) elLocal.textContent = fmtLocal.format(now);
-    if (elNyc) elNyc.textContent = fmtNyc.format(now);
-    if (elLon) elLon.textContent = fmtLon.format(now);
-  }
-
-  /* ------------------------------------------------------------------------
-     2. MONITOR SLA & SALUD DE ENDPOINTS (INGENIERÍA & RUNBOOKS)
-     ------------------------------------------------------------------------ */
   let slaEndpoints = loadSlaEndpoints();
 
   function renderSlaEndpoints() {
@@ -136,78 +99,12 @@
     await Promise.all(slaEndpoints.map((ep) => probeEndpoint(ep)));
     saveSlaEndpoints(slaEndpoints);
     renderSlaEndpoints();
-    recordAuditEvent('SLA_HEALTH_CHECK', `Verificados ${slaEndpoints.length} endpoints corporativos`);
     if (!silent && typeof window.showToast === 'function') {
       window.showToast('Verificación SLA de servicios completada.');
     }
   }
 
-  /* ------------------------------------------------------------------------
-     3. EXPORTACIÓN DE SNAPSHOT EJECUTIVO AUDITADO + REPORTE PDF
-     ------------------------------------------------------------------------ */
-  function exportExecutiveSnapshot() {
-    let auditLog = [];
-    try {
-      auditLog = JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]');
-    } catch (_) {}
-
-    const snapshot = {
-      schema: 'zen-deck-enterprise-snapshot/v1',
-      exportedAt: new Date().toISOString(),
-      organization: 'Zen Deck Enterprise Workspace',
-      operator: {
-        id: state?.user?.id || null,
-        email: state?.user?.email || null,
-        workspaceMode: state?.workspaceMode || 'executive'
-      },
-      kpis: {
-        accountsCount: (state?.financeAccounts || []).length,
-        transactionsCount: (state?.financeTransactions || []).length,
-        plannedObligationsCount: (state?.financePlanned || []).length,
-        pendingDeliverables: (state?.todos || []).filter((t) => !t.completed).length,
-        runbooksCount: (state?.techSnippets || []).length,
-        monitoredServices: slaEndpoints.length
-      },
-      treasury: {
-        baseCurrency: state?.financeCurrency || 'HNL',
-        accounts: state?.financeAccounts || [],
-        transactions: state?.financeTransactions || [],
-        plannedPayments: state?.financePlanned || []
-      },
-      operations: {
-        todos: state?.todos || [],
-        reminders: state?.reminders || [],
-        runbooks: state?.techSnippets || [],
-        slaEndpoints
-      },
-      auditTrail: auditLog
-    };
-
-    recordAuditEvent('EXPORT_EXECUTIVE_SNAPSHOT', 'Descarga de snapshot corporativo JSON');
-    const filename = `zen-enterprise-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
-    if (typeof window.downloadJsonBackup === 'function') {
-      window.downloadJsonBackup(filename, snapshot);
-    } else {
-      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    if (typeof window.showToast === 'function') {
-      window.showToast('Snapshot Ejecutivo auditado descargado.');
-    }
-  }
-
-  /* ------------------------------------------------------------------------
-     4. INICIALIZACIÓN DE EVENTOS CORPORATIVOS
-     ------------------------------------------------------------------------ */
-  function initEnterpriseLayer() {
-    updateEnterpriseWorldClocks();
-    setInterval(updateEnterpriseWorldClocks, 15000);
-
+  function initEnterpriseOps() {
     renderSlaEndpoints();
     pingAllSlaEndpoints(true);
 
@@ -226,7 +123,6 @@
       await probeEndpoint(newEp);
       saveSlaEndpoints(slaEndpoints);
       renderSlaEndpoints();
-      recordAuditEvent('SLA_ENDPOINT_ADDED', `${name} (${url})`);
       if (typeof window.showToast === 'function') {
         window.showToast(`Servicio "${name}" agregado al monitor SLA.`);
       }
@@ -255,28 +151,15 @@
         return;
       }
 
-      if (e.target.closest('#export-executive-snapshot-btn')) {
-        exportExecutiveSnapshot();
-        return;
-      }
-
-      if (e.target.closest('#print-executive-report-btn')) {
-        recordAuditEvent('PRINT_EXECUTIVE_REPORT', `Impresión de reporte en ${state?.activeModule || 'dashboard-module'}`);
-        window.print();
-        return;
-      }
-
       if (e.target.closest('#open-cmd-palette-btn')) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
       }
     });
-
-    recordAuditEvent('ENTERPRISE_SESSION_READY', 'Capa corporativa inicializada');
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initEnterpriseLayer);
+    document.addEventListener('DOMContentLoaded', initEnterpriseOps);
   } else {
-    initEnterpriseLayer();
+    initEnterpriseOps();
   }
 })();

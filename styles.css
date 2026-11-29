@@ -2757,11 +2757,156 @@ body {
     flex: 1 1 100%;
   }
 }
+
 /* ==========================================================================
-   CAPA VISUAL CORPORATIVA MULTINACIONAL (TABULAR KPI, TZ BAR, SLA, PRINT)
+   SISTEMA VISUAL EMPRESARIAL OBSIDIAN SLATE (ESTILO LINEAR / STRIPE)
    ========================================================================== */
+:root {
+  --bg-base: #080c14;
+  --bg-gradient: linear-gradient(180deg, #080c14 0%, #0b111d 100%);
+  --bg-elevated: rgba(14, 20, 32, 0.88);
+  --bg-elevated-hover: rgba(19, 27, 43, 0.94);
+  --bg-nested: rgba(148, 163, 184, 0.04);
+  --bg-hover: rgba(148, 163, 184, 0.08);
+  --border-glass: rgba(148, 163, 184, 0.13);
+  --border-highlight: rgba(148, 163, 184, 0.24);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8492a6;
+
+  --accent: #3b82f6;
+  --accent-strong: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.12);
+  --accent-border: rgba(59, 130, 246, 0.34);
+  --accent-glow: rgba(37, 99, 235, 0.16);
+  --orb-1: rgba(37, 99, 235, 0.06);
+  --orb-2: rgba(15, 23, 42, 0.04);
+
+  --radius-xl: 14px;
+  --radius-lg: 11px;
+  --radius-md: 8px;
+  --shadow-glass:
+    0 12px 32px -12px rgba(2, 6, 23, 0.72),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+body[data-module-theme="life"] {
+  --accent: #10b981;
+  --accent-strong: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.12);
+  --accent-border: rgba(16, 185, 129, 0.34);
+  --accent-glow: rgba(5, 150, 105, 0.16);
+  --orb-1: rgba(16, 185, 129, 0.05);
+  --orb-2: rgba(15, 23, 42, 0.04);
+}
+
+body[data-module-theme="finance"] {
+  --accent: #eab308;
+  --accent-strong: #ca8a04;
+  --accent-soft: rgba(234, 179, 8, 0.12);
+  --accent-border: rgba(234, 179, 8, 0.34);
+  --accent-glow: rgba(202, 138, 4, 0.16);
+  --orb-1: rgba(234, 179, 8, 0.05);
+  --orb-2: rgba(15, 23, 42, 0.04);
+}
+
+body[data-module-theme="parleys"] {
+  --accent: #6366f1;
+  --accent-strong: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-border: rgba(99, 102, 241, 0.34);
+  --accent-glow: rgba(79, 70, 229, 0.16);
+  --orb-1: rgba(99, 102, 241, 0.05);
+  --orb-2: rgba(15, 23, 42, 0.04);
+}
+
+/* Eliminar patrón de puntos decorativos para superficie limpia */
+body::before {
+  display: none !important;
+}
+
+/* Navegación superior estilo Enterprise Tabs (Linear / Vercel) */
+.topbar {
+  padding: 0.72rem 1.1rem;
+  border-radius: 12px;
+}
+
+.module-nav {
+  background: rgba(8, 12, 20, 0.75);
+  padding: 0.24rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  gap: 0.2rem;
+}
+
+.nav-pill {
+  padding: 0.38rem 0.82rem;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.nav-pill.active {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #f8fafc;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Botón primario sólido de alto contraste tipo Stripe */
+.glass-btn.primary {
+  background: var(--accent-strong);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.glass-btn.primary:hover {
+  background: var(--accent);
+  filter: none;
+  box-shadow: 0 4px 12px -2px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Tarjeta de login limpia y sobria */
+.auth-card {
+  max-width: 396px;
+  padding: 2.1rem 1.85rem;
+  border-radius: 16px;
+  background: rgba(13, 19, 31, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.brand-logo-auth {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  filter: none;
+}
+
+.brand-logo-topbar {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  filter: none;
+}
+
+/* Cabeceras de widgets con jerarquía ejecutiva */
+.widget-card {
+  padding: 1.05rem 1.15rem;
+  border-radius: 14px;
+}
+
+.header-title-group h3 {
+  font-size: 0.91rem;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: #f1f5f9;
+}
+
 .kpi-value,
-.tz-chip strong,
 .sla-badge,
 #pomo-display,
 #gaming-session-timer,
@@ -2770,80 +2915,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.enterprise-tz-strip {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  margin-top: 0.25rem;
-}
-
-.tz-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  padding: 0.14rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.71rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: var(--text-secondary);
-}
-
-.tz-chip .tz-code {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  color: var(--accent);
-  font-weight: 700;
-}
-
 .sla-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.18rem 0.55rem;
-  border-radius: 999px;
+  border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 0.69rem;
-  font-weight: 700;
-  background: rgba(148, 163, 184, 0.14);
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.12);
   color: var(--text-secondary);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .sla-badge.is-ok {
-  background: rgba(16, 185, 129, 0.14);
+  background: rgba(16, 185, 129, 0.12);
   color: #34d399;
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.28);
 }
 
 .sla-badge.is-down {
-  background: rgba(244, 63, 94, 0.14);
+  background: rgba(244, 63, 94, 0.12);
   color: #fb7185;
-  border-color: rgba(244, 63, 94, 0.35);
-}
-
-@media print {
-  body {
-    background: #ffffff !important;
-    color: #0f172a !important;
-  }
-  .topbar-actions,
-  .module-nav,
-  .header-controls,
-  .drag-handle,
-  .ambient-orb,
-  form,
-  button {
-    display: none !important;
-  }
-  .glass-card {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
-    box-shadow: none !important;
-    break-inside: avoid;
-  }
-  .muted-text {
-    color: #475569 !important;
-  }
+  border-color: rgba(244, 63, 94, 0.28);
 }
