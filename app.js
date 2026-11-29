@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    ZEN DECK - BY RALZ | NÚCLEO DE APLICACIÓN (app.js)
    ========================================================================== */
 
@@ -148,7 +148,7 @@ const state = {
   widgetLayout: {},
 
   // Panel de Vida
-  googleClientId: '',
+  googleClientId: '551399042835-82870vd36csu5knefsoui818pk2oihud.apps.googleusercontent.com',
   outlookClientId: '',
   googleToken: '',
   outlookToken: '',
@@ -406,34 +406,67 @@ function persistCustomWidgetState(cw) {
   }, 350);
 }
 
+function getGoogleLinkedKey() {
+  return `zen_google_linked_${state.user?.id || 'anon'}`;
+}
+
 function saveOAuthSession(provider, token, expiresInSecs = 3500) {
   try {
     if (!token) {
-      sessionStorage.removeItem(`zen_oauth_${provider}`);
+      localStorage.removeItem(`zen_oauth_${provider}`);
       return;
     }
     const payload = {
       token,
       expiresAt: Date.now() + Math.max(60, Number(expiresInSecs) - 60) * 1000
     };
-    sessionStorage.setItem(`zen_oauth_${provider}`, JSON.stringify(payload));
+    localStorage.setItem(`zen_oauth_${provider}`, JSON.stringify(payload));
   } catch (_) {}
 }
 
 function restoreOAuthSessions() {
   ['google', 'outlook'].forEach((provider) => {
     try {
-      const raw = sessionStorage.getItem(`zen_oauth_${provider}`);
+      const raw = localStorage.getItem(`zen_oauth_${provider}`);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed?.token && Number(parsed.expiresAt) > Date.now()) {
         if (provider === 'google') state.googleToken = parsed.token;
         if (provider === 'outlook') state.outlookToken = parsed.token;
       } else {
-        sessionStorage.removeItem(`zen_oauth_${provider}`);
+        localStorage.removeItem(`zen_oauth_${provider}`);
       }
     } catch (_) {}
   });
+}
+
+function autoRefreshGoogleSession(attempt = 0) {
+  if (state.googleToken || !state.googleClientId) return;
+  if (localStorage.getItem(getGoogleLinkedKey()) !== '1') return;
+
+  if (!window.google?.accounts?.oauth2) {
+    if (attempt < 16) {
+      setTimeout(() => autoRefreshGoogleSession(attempt + 1), 250);
+    }
+    return;
+  }
+
+  try {
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: state.googleClientId,
+      scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly',
+      callback: async (resp) => {
+        if (resp?.access_token) {
+          state.googleToken = resp.access_token;
+          saveOAuthSession('google', resp.access_token, resp.expires_in || 3500);
+          await syncGoogleData();
+          renderLifeModule();
+        }
+      },
+      error_callback: () => {}
+    });
+    client.requestAccessToken({ prompt: '' });
+  } catch (_) {}
 }
 
 function saveLocalPrefs() {
@@ -493,7 +526,7 @@ function loadLocalPrefs() {
 
     if (typeof p.scratchpad === 'string') state.scratchpad = p.scratchpad;
     if (p.widgetLayout && typeof p.widgetLayout === 'object') state.widgetLayout = p.widgetLayout;
-    if (typeof p.googleClientId === 'string') state.googleClientId = p.googleClientId;
+    if (typeof p.googleClientId === 'string' && p.googleClientId) state.googleClientId = p.googleClientId;
     if (typeof p.outlookClientId === 'string') state.outlookClientId = p.outlookClientId;
     if (Array.isArray(p.icsSources)) state.icsSources = p.icsSources;
     if (Array.isArray(p.customLifeEvents)) {
@@ -953,6 +986,9 @@ async function enterApp(user) {
     checkDueReminders();
 
     restoreOAuthSessions();
+    if (!state.googleToken) {
+      autoRefreshGoogleSession();
+    }
     if (state.googleToken || state.outlookToken) {
       renderLifeModule();
       syncGoogleData();
@@ -2231,7 +2267,8 @@ function renderLifeModule() {
   initLifeProFeatures();
   renderLifeDailyBriefing();
 
-  $('#google-client-id-input').value = state.googleClientId || '';
+  const googleClientInput = $('#google-client-id-input');
+  if (googleClientInput) googleClientInput.value = state.googleClientId || '';
   $('#outlook-client-id-input').value = state.outlookClientId || '';
 
   $('#google-status-pill').textContent = state.googleToken ? 'Google · Conectado' : 'Google · Desconectado';
@@ -2397,8 +2434,7 @@ function renderLifeModule() {
 
 function connectGoogleAccount() {
   if (!state.googleClientId) {
-    $('#google-config-panel').classList.remove('hidden');
-    showToast('Ingresa primero tu Google OAuth Client ID.');
+    showToast('Falta configurar el Client ID de Google en app.js.');
     return;
   }
   if (!window.google?.accounts?.oauth2) {
@@ -2413,13 +2449,16 @@ function connectGoogleAccount() {
       if (resp && resp.access_token) {
         state.googleToken = resp.access_token;
         saveOAuthSession('google', resp.access_token, resp.expires_in || 3500);
+        try {
+          localStorage.setItem(getGoogleLinkedKey(), '1');
+        } catch (_) {}
         await syncGoogleData();
         renderLifeModule();
-        showToast('Google conectado y sincronizado.');
+        showToast('Google conectado. Se actualizará solo al entrar.');
       }
     }
   });
-  client.requestAccessToken();
+  client.requestAccessToken({ prompt: 'consent' });
 }
 
 function connectOutlookAccount() {
