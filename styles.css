@@ -2640,3 +2640,84 @@ body[data-module-theme="snippets"] {
     gap: 0.4rem;
   }
 }
+
+/* ==========================================================================
+   FIX RESPONSIVE MÓVIL (iOS Safari / Brave / PWA)
+   ========================================================================== */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-bottom: max(5.5rem, env(safe-area-inset-bottom));
+  }
+
+  .topbar,
+  .module-banner-card,
+  .widget-card,
+  .bento-grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Carrusel horizontal limpio para las pestañas de módulos */
+  .module-nav {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: var(--radius-lg);
+    padding: 0.32rem;
+    gap: 0.35rem;
+  }
+
+  .module-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .module-nav .nav-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.42rem 0.78rem;
+    font-size: 0.79rem;
+  }
+
+  /* Envolver botones de acción en Panel de Vida y cabeceras de módulo */
+  .banner-top-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .banner-top-row .item-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .banner-top-row .item-actions > .glass-btn,
+  .banner-top-row .item-actions > .icon-btn {
+    flex: 1 1 calc(50% - 0.42rem);
+    justify-content: center;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* Evitar desborde de correos o títulos largos */
+  #gmail-list li,
+  .glass-list li {
+    min-width: 0;
+    word-break: break-word;
+  }
+}
