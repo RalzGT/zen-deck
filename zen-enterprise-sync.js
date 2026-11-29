@@ -521,8 +521,13 @@
       offsetY: 0,
       lastX: 0,
       lastY: 0,
+      swapCooldownUntil: 0,
       scrollRaf: null
     };
+
+    function purgeGhosts() {
+      document.querySelectorAll('.zen-touch-ghost').forEach((el) => el.remove());
+    }
 
     function runAutoScroll() {
       if (!dragState.active) return;
@@ -539,6 +544,7 @@
     function cleanupDrag(commit = false) {
       if (dragState.scrollRaf) cancelAnimationFrame(dragState.scrollRaf);
       if (dragState.ghost) dragState.ghost.remove();
+      purgeGhosts();
 
       if (dragState.widget) {
         dragState.widget.classList.remove('dragging');
@@ -562,49 +568,28 @@
       dragState.widget = null;
       dragState.zone = null;
       dragState.ghost = null;
+      dragState.swapCooldownUntil = 0;
       dragState.scrollRaf = null;
     }
 
     function findTargetInsertion(zone, draggedWidget, clientX, clientY) {
-      const visibleCards = Array.from(zone.querySelectorAll(':scope > .zen-widget:not(.hidden)'));
-      const others = visibleCards.filter((el) => el !== draggedWidget);
-      if (!others.length) return null;
-
-      // 1. Detección directa bajo el puntero (gracias a pointer-events: none en .dragging)
       const directEl = document.elementFromPoint(clientX, clientY)?.closest('.zen-widget');
-      if (directEl && directEl !== draggedWidget && directEl.parentElement === zone) {
-        const rect = directEl.getBoundingClientRect();
-        const isAfter =
-          clientY > rect.top + rect.height * 0.62 ||
-          (clientY >= rect.top + rect.height * 0.25 && clientX > rect.left + rect.width * 0.52);
-        return { ref: directEl, after: isAfter };
+      if (!directEl || directEl === draggedWidget || directEl.parentElement !== zone) {
+        return null;
       }
 
-      // 2. Detección espacial 2D cuando el puntero cruza espacios entre filas o columnas
-      let best = null;
-      let bestDist = Infinity;
+      const rect = directEl.getBoundingClientRect();
+      // Solo dispara intercambio cuando el puntero entra en el cuerpo central de la tarjeta destino
+      const inInnerX = Math.abs(clientX - (rect.left + rect.width / 2)) < rect.width * 0.42;
+      const inInnerY = Math.abs(clientY - (rect.top + rect.height / 2)) < rect.height * 0.42;
+      if (!inInnerX || !inInnerY) return null;
 
-      for (const card of others) {
-        const r = card.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-        const dist = Math.hypot(dx, dy * 1.15);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = { card, rect: r };
-        }
-      }
+      const visibleCards = Array.from(zone.querySelectorAll(':scope > .zen-widget:not(.hidden)'));
+      const dragIdx = visibleCards.indexOf(draggedWidget);
+      const targetIdx = visibleCards.indexOf(directEl);
+      if (dragIdx === -1 || targetIdx === -1 || dragIdx === targetIdx) return null;
 
-      if (!best) return null;
-      const { card, rect } = best;
-      const sameRowBand = clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
-      const isAfter = sameRowBand
-        ? clientX > rect.left + rect.width * 0.5
-        : clientY > rect.top + rect.height * 0.5;
-
-      return { ref: card, after: isAfter };
+      return { ref: directEl, after: dragIdx < targetIdx };
     }
 
     document.addEventListener(
@@ -642,16 +627,28 @@
 
         if (dragState.pending && !dragState.active) {
           const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
-          if (dist < 6) return;
+          if (dist < 8) return;
 
           window.getSelection?.()?.removeAllRanges();
+          purgeGhosts();
+
           const rect = dragState.widget.getBoundingClientRect();
           const ghost = dragState.widget.cloneNode(true);
+          ghost.removeAttribute('id');
+          ghost.classList.remove('dragging', 'drop-settle');
           ghost.classList.add('zen-touch-ghost');
-          ghost.style.width = `${rect.width}px`;
-          ghost.style.height = `${rect.height}px`;
-          ghost.style.left = `${rect.left}px`;
-          ghost.style.top = `${rect.top}px`;
+          Object.assign(ghost.style, {
+            position: 'fixed',
+            left: `${rect.left}px`,
+            top: `${rect.top}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            margin: '0',
+            animation: 'none',
+            transition: 'none',
+            pointerEvents: 'none',
+            zIndex: '9999'
+          });
           document.body.appendChild(ghost);
 
           dragState.pending = false;
@@ -673,12 +670,15 @@
         dragState.ghost.style.left = `${e.clientX - dragState.offsetX}px`;
         dragState.ghost.style.top = `${e.clientY - dragState.offsetY}px`;
 
+        if (performance.now() < dragState.swapCooldownUntil) return;
+
         const placement = findTargetInsertion(dragState.zone, dragState.widget, e.clientX, e.clientY);
         if (!placement || !placement.ref) return;
 
         const desiredNextSibling = placement.after ? placement.ref.nextSibling : placement.ref;
         if (desiredNextSibling !== dragState.widget && dragState.widget.nextSibling !== desiredNextSibling) {
           dragState.zone.insertBefore(dragState.widget, desiredNextSibling);
+          dragState.swapCooldownUntil = performance.now() + 180;
         }
       },
       true
@@ -705,9 +705,14 @@
       },
       true
     );
-  }
 
-  initFree2DBentoDragAndDrop();
+    window.addEventListener('blur', () => cleanupDrag(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && (dragState.pending || dragState.active)) {
+        cleanupDrag(false);
+      }
+    });
+  }
 
   /* ------------------------------------------------------------------------
      7. SINCRONIZACIÓN ATÓMICA DE PERFIL (ELIMINA RACE CONDITIONS EN profiles)

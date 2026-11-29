@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zen-deck-v29';
+const CACHE_NAME = 'zen-deck-v30';
 const STATIC_ASSETS = [
   './',
   './index.html',

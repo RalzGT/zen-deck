@@ -2205,3 +2205,17 @@ body[data-module-theme="snippets"] {
   font-weight: 600;
   padding: 0.46rem 0.92rem;
 }
+
+/* Clon flotante del motor de arrastre 2D */
+.zen-touch-ghost {
+  position: fixed !important;
+  margin: 0 !important;
+  animation: none !important;
+  transition: none !important;
+  transform: scale(1.015) !important;
+  opacity: 0.92 !important;
+  pointer-events: none !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58) !important;
+  border: 1px solid var(--accent, #38bdf8) !important;
+  z-index: 9999 !important;
+}
