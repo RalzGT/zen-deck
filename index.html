@@ -71,6 +71,39 @@
       </div>
     </div>
   </div>
+  <!-- ==========================================
+       VISTA 1B: VERIFICACIÓN OBLIGATORIA DE CORREO
+       ========================================== -->
+  <div id="verify-email-view" class="auth-wrapper hidden">
+    <div class="glass-card auth-card" style="max-width: 440px; text-align: center;">
+      <div class="auth-brand">
+        <img src="./logo.png" alt="Zen Deck Logo" class="brand-logo-auth" />
+        <span class="glass-pill">Verificación Requerida</span>
+        <h1>Confirma tu correo electrónico</h1>
+        <p class="muted-text" style="line-height: 1.55;">
+          Enviamos un enlace de activación a <strong id="verify-target-email" style="color: var(--text-primary);">tu correo</strong>.
+          Debes verificar tu dirección antes de acceder al espacio de trabajo.
+        </p>
+      </div>
+
+      <div class="glass-form" style="margin-top: 1rem;">
+        <p id="verify-feedback-msg" class="success-msg hidden"></p>
+        <p id="verify-error-msg" class="error-msg hidden"></p>
+
+        <button type="button" id="check-verified-btn" class="glass-btn primary hover-glass">
+          Ya confirmé mi correo · Continuar
+        </button>
+
+        <button type="button" id="resend-verification-btn" class="glass-btn hover-glass">
+          Reenviar correo de verificación
+        </button>
+
+        <button type="button" id="verify-back-login-btn" class="link-btn" style="margin-top: 0.35rem; font-size: 0.82rem;">
+          Usar otro correo o volver al inicio de sesión
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==========================================
        VISTA 2: APLICACIÓN PRINCIPAL (ZEN DECK)
@@ -80,21 +113,30 @@
       <div class="header-title-group" style="flex: initial;">
         <img src="./logo.png" alt="Zen Deck" class="brand-logo-topbar" />
         <div class="topbar-user">
-          <h2 id="welcome-user">Hola, Usuario</h2>
+          <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+            <h2 id="welcome-user">Espacio Ejecutivo</h2>
+            <span id="zen-sync-badge" class="sync-status-pill" title="Estado de sincronización multidispositivo">
+              <span class="sync-dot"></span>
+              <span id="zen-sync-text">Sincronizado</span>
+            </span>
+          </div>
           <p id="current-date" class="muted-text"></p>
         </div>
       </div>
 
       <nav class="module-nav" aria-label="Módulos principales">
-        <button type="button" class="nav-pill active" data-target="dashboard-module">Panel Principal</button>
-        <button type="button" class="nav-pill" data-target="life-module">Panel de Vida</button>
-        <button type="button" class="nav-pill" data-target="finance-module">Asesor Financiero</button>
-        <button type="button" class="nav-pill" data-target="parleys-module">Parleys &amp; Probabilidades</button>
-        <button type="button" class="nav-pill" data-target="gaming-module">Gaming &amp; Co-Op</button>
-        <button type="button" class="nav-pill" data-target="snippets-module">Bitácora &amp; Snippets</button>
+        <button type="button" class="nav-pill active" data-target="dashboard-module">Resumen Ejecutivo</button>
+        <button type="button" class="nav-pill" data-target="life-module">Agenda y Correo</button>
+        <button type="button" class="nav-pill" data-target="finance-module">Finanzas y Tesorería</button>
+        <button type="button" class="nav-pill" data-target="snippets-module">Base Técnica</button>
+        <button type="button" class="nav-pill hidden" data-target="parleys-module">Análisis Deportivo</button>
+        <button type="button" class="nav-pill hidden" data-target="gaming-module">Sala Co-Op</button>
       </nav>
 
       <div class="topbar-actions">
+        <button type="button" id="workspace-mode-toggle-btn" class="glass-btn hover-glass" title="Alternar entre vista Ejecutiva y vista Completa">
+          <span>Modo Ejecutivo</span>
+        </button>
         <button type="button" id="open-widget-modal-btn" class="glass-btn primary hover-glass">
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span>Widget</span>
@@ -103,7 +145,7 @@
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
           <span>Vista</span>
         </button>
-        <button type="button" id="open-password-modal-btn" class="icon-btn hover-glass" title="Cambiar contraseña" aria-label="Cambiar contraseña">
+        <button type="button" id="open-password-modal-btn" class="icon-btn hover-glass" title="Seguridad y contraseña" aria-label="Seguridad y contraseña">
           <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
         </button>
         <button type="button" id="logout-btn" class="glass-btn danger hover-glass">Salir</button>
@@ -1459,5 +1501,7 @@
       });
     }
   </script>
+  <script src="./app.js"></script>
+  <script src="./zen-enterprise-sync.js"></script>
 </body>
 </html>

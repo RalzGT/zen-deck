@@ -2075,3 +2075,127 @@ body[data-module-theme="snippets"] {
     justify-content: flex-end;
   }
 }
+
+/* ==========================================================================
+   ENTERPRISE UI & EXECUTIVE CLARITY OVERRIDES
+   ========================================================================== */
+
+/* Indicador de sincronización en tiempo real */
+.sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #6ee7b7;
+  transition: all 180ms ease;
+}
+
+.sync-status-pill .sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
+}
+
+.sync-status-pill.is-syncing {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.sync-status-pill.is-syncing .sync-dot {
+  background: #38bdf8;
+  animation: zenPulseDot 1s infinite ease-in-out;
+}
+
+.sync-status-pill.is-offline {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+}
+
+.sync-status-pill.is-offline .sync-dot {
+  background: #f59e0b;
+  box-shadow: none;
+}
+
+@keyframes zenPulseDot {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+/* Jerarquía tipográfica y tarjetas limpias estilo SaaS empresarial */
+.widget-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px -14px rgba(2, 6, 23, 0.75);
+}
+
+.widget-header h3 {
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.widget-header .glass-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.16rem 0.52rem;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+}
+
+/* Números financieros y KPIs alineados en columnas */
+.pulse-tile strong,
+#fin-kpi-networth,
+#fin-cashflow-net,
+#fin-perspective-val,
+#currency-output,
+#pomo-display {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progressive disclosure: formularios inline compactos en widgets */
+.zen-collapsible-form.is-collapsed {
+  display: none !important;
+}
+
+.zen-inline-add-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.zen-inline-add-trigger:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: #fff;
+}
+
+/* Espaciado equilibrado en cuadrícula Bento */
+.bento-grid {
+  gap: 1.05rem;
+}
+
+.module-nav .nav-pill {
+  font-size: 0.83rem;
+  font-weight: 600;
+  padding: 0.46rem 0.92rem;
+}

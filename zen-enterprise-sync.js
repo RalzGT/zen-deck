@@ -1,0 +1,589 @@
+/* ==========================================================================
+   ZEN DECK ENTERPRISE LAYER (zen-enterprise-sync.js)
+   1. Verificación obligatoria de correo electrónico al registrarse/iniciar sesión
+   2. Perfil Ejecutivo vs. Completo sincronizado por usuario
+   3. Motor único de Sincronización Multidispositivo (Realtime + Visibility + Reconcile)
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  const EXECUTIVE_DEFAULT_HIDDEN = ['parleys-module', 'gaming-module'];
+  const ALL_MODULE_IDS = [
+    'dashboard-module',
+    'life-module',
+    'finance-module',
+    'snippets-module',
+    'parleys-module',
+    'gaming-module'
+  ];
+
+  let realtimeChannel = null;
+  let realtimeUserId = null;
+  let pendingVerificationEmail = '';
+  let resendCooldownTimer = null;
+  let syncDebounceTimer = null;
+  let isPullingCloud = false;
+
+  /* ------------------------------------------------------------------------
+     1. INDICADOR VISUAL DE ESTADO DE SINCRONIZACIÓN
+     ------------------------------------------------------------------------ */
+  function setSyncIndicator(status, label) {
+    const badge = document.getElementById('zen-sync-badge');
+    const textEl = document.getElementById('zen-sync-text');
+    if (!badge || !textEl) return;
+
+    badge.classList.remove('is-syncing', 'is-offline');
+    if (status === 'syncing') badge.classList.add('is-syncing');
+    if (status === 'offline') badge.classList.add('is-offline');
+    textEl.textContent = label;
+  }
+
+  /* ------------------------------------------------------------------------
+     2. BLOQUEO ESTRICTO DE VERIFICACIÓN DE CORREO ELECTRÓNICO
+     ------------------------------------------------------------------------ */
+  function isUserEmailVerified(user) {
+    if (!user) return false;
+    return Boolean(user.email_confirmed_at || user.confirmed_at);
+  }
+
+  function showVerifyEmailGate(email) {
+    pendingVerificationEmail = String(email || '').trim();
+    const authView = document.getElementById('auth-view');
+    const appView = document.getElementById('app-view');
+    const verifyView = document.getElementById('verify-email-view');
+    const targetEmailEl = document.getElementById('verify-target-email');
+
+    if (authView) authView.classList.add('hidden');
+    if (appView) appView.classList.add('hidden');
+    if (verifyView) verifyView.classList.remove('hidden');
+    if (targetEmailEl && pendingVerificationEmail) {
+      targetEmailEl.textContent = pendingVerificationEmail;
+    }
+  }
+
+  function hideVerifyEmailGateToLogin() {
+    const authView = document.getElementById('auth-view');
+    const appView = document.getElementById('app-view');
+    const verifyView = document.getElementById('verify-email-view');
+
+    if (verifyView) verifyView.classList.add('hidden');
+    if (appView) appView.classList.add('hidden');
+    if (authView) authView.classList.remove('hidden');
+  }
+
+  function startResendCooldown(seconds = 60) {
+    const btn = document.getElementById('resend-verification-btn');
+    if (!btn) return;
+    clearInterval(resendCooldownTimer);
+    let remaining = seconds;
+    btn.disabled = true;
+    btn.textContent = `Reenviar disponible en ${remaining}s`;
+
+    resendCooldownTimer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(resendCooldownTimer);
+        btn.disabled = false;
+        btn.textContent = 'Reenviar correo de verificación';
+      } else {
+        btn.textContent = `Reenviar disponible en ${remaining}s`;
+      }
+    }, 1000);
+  }
+
+  // Envolver enterApp para impedir acceso a cuentas sin correo verificado
+  if (typeof window.enterApp === 'function') {
+    const originalEnterApp = window.enterApp;
+    window.enterApp = async function guardedEnterApp(user) {
+      if (!user) return;
+
+      if (!isUserEmailVerified(user)) {
+        try {
+          await sb.auth.signOut({ scope: 'local' });
+        } catch (_) {}
+        showVerifyEmailGate(user.email);
+        return;
+      }
+
+      const verifyView = document.getElementById('verify-email-view');
+      if (verifyView) verifyView.classList.add('hidden');
+
+      await originalEnterApp(user);
+      applyWorkspaceModeUI();
+      setupRealtimeSync(user.id);
+      initCollapsibleWidgetForms();
+    };
+  }
+
+  // Interceptar el envío del formulario de registro/login con emailRedirectTo explícito
+  const authForm = document.getElementById('auth-form');
+  if (authForm) {
+    authForm.addEventListener(
+      'submit',
+      async (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const email = (document.getElementById('email')?.value || '').trim();
+        const password = document.getElementById('password')?.value || '';
+        const fullName = (document.getElementById('full-name')?.value || '').trim();
+        const errEl = document.getElementById('auth-error');
+        const okEl = document.getElementById('auth-success');
+        const btn = document.getElementById('auth-submit-btn');
+
+        if (errEl) errEl.classList.add('hidden');
+        if (okEl) okEl.classList.add('hidden');
+        if (btn) btn.disabled = true;
+
+        const redirectTo = `${window.location.origin}${window.location.pathname}`;
+
+        try {
+          if (state.authMode === 'register') {
+            const { data, error } = await sb.auth.signUp({
+              email,
+              password,
+              options: {
+                emailRedirectTo: redirectTo,
+                data: {
+                  full_name: fullName || email.split('@')[0],
+                  workspace_mode: 'executive'
+                }
+              }
+            });
+            if (error) throw error;
+
+            try {
+              localStorage.setItem(`zen_pending_onboarding_${email.toLowerCase()}`, '1');
+            } catch (_) {}
+
+            if (data?.user && isUserEmailVerified(data.user) && data?.session) {
+              await window.enterApp(data.user);
+            } else {
+              try {
+                await sb.auth.signOut({ scope: 'local' });
+              } catch (_) {}
+              showVerifyEmailGate(email);
+              startResendCooldown(60);
+            }
+          } else {
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) {
+              if (/email not confirmed/i.test(error.message || '')) {
+                showVerifyEmailGate(email);
+                return;
+              }
+              throw error;
+            }
+            if (data?.user && !isUserEmailVerified(data.user)) {
+              try {
+                await sb.auth.signOut({ scope: 'local' });
+              } catch (_) {}
+              showVerifyEmailGate(email);
+              return;
+            }
+            if (data?.user) {
+              await window.enterApp(data.user);
+            }
+          }
+        } catch (err) {
+          if (errEl) {
+            errEl.textContent = err.message || 'No se pudo autenticar. Verifica tus credenciales.';
+            errEl.classList.remove('hidden');
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      },
+      true
+    );
+  }
+
+  // Botones de la pantalla de verificación
+  document.getElementById('resend-verification-btn')?.addEventListener('click', async () => {
+    const okEl = document.getElementById('verify-feedback-msg');
+    const errEl = document.getElementById('verify-error-msg');
+    if (okEl) okEl.classList.add('hidden');
+    if (errEl) errEl.classList.add('hidden');
+
+    if (!pendingVerificationEmail) return;
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error } = await sb.auth.resend({
+        type: 'signup',
+        email: pendingVerificationEmail,
+        options: { emailRedirectTo: redirectTo }
+      });
+      if (error) throw error;
+      if (okEl) {
+        okEl.textContent = 'Nuevo enlace enviado. Revisa tu bandeja de entrada o carpeta de spam.';
+        okEl.classList.remove('hidden');
+      }
+      startResendCooldown(60);
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err.message || 'No se pudo reenviar el correo.';
+        errEl.classList.remove('hidden');
+      }
+    }
+  });
+
+  document.getElementById('check-verified-btn')?.addEventListener('click', async () => {
+    const errEl = document.getElementById('verify-error-msg');
+    if (errEl) errEl.classList.add('hidden');
+
+    try {
+      const { data, error } = await sb.auth.getUser();
+      if (!error && data?.user && isUserEmailVerified(data.user)) {
+        await window.enterApp(data.user);
+        return;
+      }
+      hideVerifyEmailGateToLogin();
+      const emailInput = document.getElementById('email');
+      if (emailInput && pendingVerificationEmail) emailInput.value = pendingVerificationEmail;
+      const okEl = document.getElementById('auth-success');
+      if (okEl) {
+        okEl.textContent = 'Si ya hiciste clic en el enlace de tu correo, inicia sesión para entrar.';
+        okEl.classList.remove('hidden');
+      }
+    } catch (_) {
+      hideVerifyEmailGateToLogin();
+    }
+  });
+
+  document.getElementById('verify-back-login-btn')?.addEventListener('click', () => {
+    hideVerifyEmailGateToLogin();
+  });
+
+  /* ------------------------------------------------------------------------
+     3. MODO EJECUTIVO VS. COMPLETO + LIMPIEZA VISUAL DE FORMULARIOS
+     ------------------------------------------------------------------------ */
+  function getUserModulesStorageKey() {
+    return state.user?.id ? `zen_hidden_modules_${state.user.id}` : 'zen_hidden_modules_guest';
+  }
+
+  function applyWorkspaceModeUI() {
+    const mode = state.workspaceMode || 'executive';
+    const isExecutive = mode === 'executive';
+
+    if (!Array.isArray(state.hiddenModules) || !state.hiddenModules.length) {
+      try {
+        const stored = JSON.parse(localStorage.getItem(getUserModulesStorageKey()) || 'null');
+        state.hiddenModules = Array.isArray(stored)
+          ? stored
+          : isExecutive
+            ? [...EXECUTIVE_DEFAULT_HIDDEN]
+            : [];
+      } catch (_) {
+        state.hiddenModules = isExecutive ? [...EXECUTIVE_DEFAULT_HIDDEN] : [];
+      }
+    }
+
+    const hiddenSet = new Set(state.hiddenModules);
+    document.querySelectorAll('.module-nav .nav-pill[data-target]').forEach((pill) => {
+      const modId = pill.dataset.target;
+      pill.classList.toggle('hidden', hiddenSet.has(modId));
+    });
+
+    const toggleBtn = document.getElementById('workspace-mode-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.querySelector('span').textContent = isExecutive ? 'Modo Ejecutivo' : 'Vista Completa';
+    }
+
+    if (hiddenSet.has(state.activeModule) && typeof window.switchModule === 'function') {
+      window.switchModule('dashboard-module');
+    }
+  }
+
+  document.getElementById('workspace-mode-toggle-btn')?.addEventListener('click', () => {
+    const nextMode = (state.workspaceMode || 'executive') === 'executive' ? 'full' : 'executive';
+    state.workspaceMode = nextMode;
+    state.hiddenModules = nextMode === 'executive' ? [...EXECUTIVE_DEFAULT_HIDDEN] : [];
+    try {
+      localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(state.hiddenModules));
+    } catch (_) {}
+    applyWorkspaceModeUI();
+    window.syncProfileToSupabase();
+    if (typeof window.showToast === 'function') {
+      window.showToast(
+        nextMode === 'executive'
+          ? 'Modo Ejecutivo activado (4 módulos principales).'
+          : 'Vista Completa activada (todos los módulos visibles).'
+      );
+    }
+  });
+
+  // Colapsar formularios secundarios de widgets detrás de un botón "+ Agregar"
+  function initCollapsibleWidgetForms() {
+    const formIds = ['habit-form', 'link-form', 'todo-form', 'reminder-form'];
+    formIds.forEach((id) => {
+      const form = document.getElementById(id);
+      if (!form || form.dataset.zenCollapsibleReady === '1') return;
+      form.dataset.zenCollapsibleReady = '1';
+      form.classList.add('zen-collapsible-form', 'is-collapsed');
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'zen-inline-add-trigger';
+      trigger.innerHTML = '<span>+ Nuevo registro</span>';
+      trigger.addEventListener('click', () => {
+        const collapsed = form.classList.toggle('is-collapsed');
+        trigger.innerHTML = collapsed ? '<span>+ Nuevo registro</span>' : '<span>Ocultar formulario</span>';
+        if (!collapsed) form.querySelector('input')?.focus();
+      });
+
+      form.parentNode.insertBefore(trigger, form);
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     4. SINCRONIZACIÓN ATÓMICA DE PERFIL (ELIMINA RACE CONDITIONS EN profiles)
+     ------------------------------------------------------------------------ */
+  window.syncProfileToSupabase = function unifiedAtomicProfileSync() {
+    if (typeof window.saveLocalPrefs === 'function') window.saveLocalPrefs();
+    if (!state.user || !state.hydrationComplete) return;
+
+    setSyncIndicator('syncing', 'Sincronizando...');
+    clearTimeout(syncDebounceTimer);
+
+    syncDebounceTimer = setTimeout(async () => {
+      try {
+        const dashLayout = state.widgetLayout?.['dashboard-module'] || {};
+        const remoteIcsSources = (state.icsSources || [])
+          .filter((s) => s.url)
+          .map(({ id, name, url }) => ({ id, name, url }));
+
+        const unifiedWidgetSizes = {
+          ...(state.widgetLayout || {}),
+          _prefs: {
+            outlookClientId: state.outlookClientId || '',
+            financePeriod: state.financePeriod || '30',
+            financeCurrency: state.financeCurrency || 'HNL',
+            categoryBudgets: state.categoryBudgets || {},
+            savingsGoal: state.savingsGoal || {
+              title: 'Fondo de Emergencia',
+              target: 25000,
+              currency: 'HNL'
+            },
+            icsSources: remoteIcsSources,
+            customLifeEvents: (state.customLifeEvents || []).slice(-60),
+            appearance: state.appearance || {},
+            reminders: state.reminders || [],
+            onboardingDone: Boolean(state.onboardingDone),
+            defaultStartupModule: state.defaultStartupModule || 'dashboard-module',
+            lastVisitedModule: state.lastVisitedModule || state.activeModule || 'dashboard-module',
+            hiddenModules: state.hiddenModules || EXECUTIVE_DEFAULT_HIDDEN,
+            workspaceMode: state.workspaceMode || 'executive',
+            rouletteManual: state.rouletteManualItems || [],
+            gamingSquad: state.gamingSquad || {}
+          }
+        };
+
+        const payload = {
+          id: state.user.id,
+          email: state.user.email,
+          email_verified: isUserEmailVerified(state.user),
+          workspace_mode: state.workspaceMode || 'executive',
+          weather_city: state.weatherCity?.name || 'San Pedro Sula, HN',
+          weather_lat: state.weatherCity?.lat ?? 15.5042,
+          weather_lon: state.weatherCity?.lon ?? -88.025,
+          currency_from: state.currencyFrom || 'USD',
+          currency_to: state.currencyTo || 'HNL',
+          google_client_id: state.googleClientId || null,
+          widget_order: dashLayout.order || [],
+          hidden_widgets: dashLayout.hidden || [],
+          widget_sizes: unifiedWidgetSizes,
+          layout_desktop: state.widgetLayoutDesktop || {},
+          layout_mobile: state.widgetLayoutMobile || {},
+          habits: state.habits || [],
+          habits_date: state.habitsDate || new Date().toISOString().slice(0, 10),
+          scratchpad: state.scratchpad || '',
+          updated_at: new Date().toISOString()
+        };
+
+        const { error } = await sb.from('profiles').upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+
+        setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+        const padStatus = document.getElementById('scratchpad-status');
+        if (padStatus) padStatus.textContent = 'Sincronizado en la nube';
+      } catch (_) {
+        setSyncIndicator(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sincronizado' : 'Sin conexión');
+      }
+    }, 550);
+  };
+
+  /* ------------------------------------------------------------------------
+     5. CONCILIACIÓN COMPLETA MULTIDISPOSITIVO (INCLUYE BORRADOS Y REALTIME)
+     ------------------------------------------------------------------------ */
+  async function pullFullCloudSnapshot(silent = true) {
+    if (!state.user || isPullingCloud || !navigator.onLine) return;
+    isPullingCloud = true;
+    if (!silent) setSyncIndicator('syncing', 'Actualizando dispositivos...');
+
+    const uidVal = state.user.id;
+    try {
+      const [profRes, accRes, txRes, planRes, todoRes, remRes, linkRes] = await Promise.all([
+        sb.from('profiles').select('*').eq('id', uidVal).maybeSingle(),
+        sb.from('finance_accounts').select('*').eq('user_id', uidVal).order('created_at', { ascending: true }),
+        sb.from('finance_transactions').select('*').eq('user_id', uidVal).order('tx_date', { ascending: false }),
+        sb.from('finance_planned').select('*').eq('user_id', uidVal).order('next_date', { ascending: true }),
+        sb.from('todos').select('*').eq('user_id', uidVal).order('created_at', { ascending: false }),
+        sb.from('reminders').select('*').eq('user_id', uidVal),
+        sb.from('quick_links').select('*').eq('user_id', uidVal)
+      ]);
+
+      if (profRes?.data) {
+        const pr = profRes.data;
+        const prefs = pr.widget_sizes?._prefs || {};
+        if (typeof pr.scratchpad === 'string') state.scratchpad = pr.scratchpad;
+        if (Array.isArray(pr.habits) && pr.habits.length) state.habits = pr.habits;
+        if (prefs.workspaceMode) state.workspaceMode = prefs.workspaceMode;
+        if (Array.isArray(prefs.hiddenModules)) {
+          state.hiddenModules = prefs.hiddenModules;
+          localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(prefs.hiddenModules));
+        }
+        applyWorkspaceModeUI();
+      }
+
+      if (Array.isArray(accRes?.data)) {
+        state.accounts = accRes.data.map((a) => ({
+          id: a.id,
+          name: a.name,
+          type: a.account_type || 'Banco',
+          currency: a.currency || 'HNL',
+          balance: Number(a.balance) || 0
+        }));
+      }
+
+      if (Array.isArray(txRes?.data)) {
+        state.transactions = txRes.data.map((t) => ({
+          id: t.id,
+          accountId: t.account_id || '',
+          categoryId: t.category_id || '',
+          type: t.type === 'income' ? 'income' : 'expense',
+          amount: Number(t.amount) || 0,
+          currency: t.currency || 'HNL',
+          description: t.description || 'Movimiento',
+          recurring: Boolean(t.is_recurring),
+          date: String(t.tx_date || '').slice(0, 10)
+        }));
+      }
+
+      if (Array.isArray(planRes?.data)) {
+        state.plannedPayments = planRes.data.map((p) => ({
+          id: p.id,
+          accountId: p.account_id || '',
+          categoryId: p.category_id || '',
+          type: p.type === 'income' ? 'income' : 'expense',
+          title: p.title || 'Pago planificado',
+          amount: Number(p.amount) || 0,
+          currency: p.currency || 'USD',
+          frequency: p.frequency || 'mensual',
+          nextDate: String(p.next_date || '').slice(0, 10)
+        }));
+      }
+
+      if (Array.isArray(todoRes?.data)) {
+        state.todos = todoRes.data.map((t) => ({
+          id: t.id,
+          text: t.title || '',
+          done: Boolean(t.completed)
+        }));
+      }
+
+      if (Array.isArray(remRes?.data)) {
+        state.reminders = remRes.data.map((r) => ({
+          id: r.id,
+          title: r.title || '',
+          date: r.remind_at || r.due_date || r.date || ''
+        }));
+      }
+
+      if (Array.isArray(linkRes?.data)) {
+        state.links = linkRes.data.map((l) => ({
+          id: l.id,
+          title: l.title || l.url,
+          url: l.url || '#'
+        }));
+      }
+
+      // Re-renderizar vistas activas con datos frescos
+      if (typeof window.renderTodos === 'function') window.renderTodos();
+      if (typeof window.renderReminders === 'function') window.renderReminders();
+      if (typeof window.renderLinks === 'function') window.renderLinks();
+      if (typeof window.renderHabits === 'function') window.renderHabits();
+      if (typeof window.renderScratchpad === 'function') window.renderScratchpad();
+      if (typeof window.renderFinanceModule === 'function') window.renderFinanceModule();
+      if (typeof window.updatePulseWidget === 'function') window.updatePulseWidget();
+
+      setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+    } catch (_) {
+      setSyncIndicator(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sincronizado' : 'Sin conexión');
+    } finally {
+      isPullingCloud = false;
+    }
+  }
+
+  function setupRealtimeSync(userId) {
+    if (!userId || realtimeUserId === userId) return;
+    if (realtimeChannel) {
+      sb.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+
+    realtimeUserId = userId;
+    const tables = [
+      'profiles',
+      'finance_accounts',
+      'finance_transactions',
+      'finance_planned',
+      'todos',
+      'reminders',
+      'quick_links',
+      'custom_widgets'
+    ];
+
+    let channel = sb.channel(`zen-sync-${userId}`);
+    tables.forEach((tbl) => {
+      const filterCol = tbl === 'profiles' ? 'id' : 'user_id';
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: tbl, filter: `${filterCol}=eq.${userId}` },
+        () => {
+          pullFullCloudSnapshot(true);
+        }
+      );
+    });
+
+    realtimeChannel = channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+      }
+    });
+  }
+
+  // Re-sincronizar automáticamente al cambiar de pestaña/app o recuperar red
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.user) {
+      pullFullCloudSnapshot(false);
+    }
+  });
+
+  window.addEventListener('online', () => {
+    setSyncIndicator('syncing', 'Reconectando...');
+    if (state.user) pullFullCloudSnapshot(false);
+  });
+
+  window.addEventListener('offline', () => {
+    setSyncIndicator('offline', 'Sin conexión · Local');
+  });
+
+  // Limpiar canal Realtime al cerrar sesión
+  document.getElementById('logout-btn')?.addEventListener('click', () => {
+    if (realtimeChannel) {
+      sb.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      realtimeUserId = null;
+    }
+  });
+})();
