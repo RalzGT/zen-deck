@@ -780,3 +780,17 @@ $('#copy-coop-poll-link-btn')?.addEventListener('click', async () => {
 renderCoopPollAndHistory();
 window.renderGamingModule = renderGamingModule;
 window.loadGamingItems = loadGamingItems;
+// Exportación global automática
+window.saveLocalGamingItems = saveLocalGamingItems;
+window.loadGamingItems = loadGamingItems;
+window.renderGamingModule = renderGamingModule;
+window.saveLocalRouletteManual = saveLocalRouletteManual;
+window.renderRouletteManualList = renderRouletteManualList;
+window.formatSessionHMS = formatSessionHMS;
+window.saveLocalGamingSquad = saveLocalGamingSquad;
+window.renderGamingSquad = renderGamingSquad;
+window.getSquadPlayersList = getSquadPlayersList;
+window.saveLocalSnippets = saveLocalSnippets;
+window.loadTechSnippets = loadTechSnippets;
+window.renderSnippetsModule = renderSnippetsModule;
+window.renderCoopPollAndHistory = renderCoopPollAndHistory;

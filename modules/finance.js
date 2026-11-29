@@ -1086,3 +1086,21 @@ $('#fin-csv-confirm-btn')?.addEventListener('click', async () => {
 });
 
 window.renderFinanceModule = renderFinanceModule;
+// Exportación global automática
+window.exportTransactionsCSV = exportTransactionsCSV;
+window.injectFinanceBackupControls = injectFinanceBackupControls;
+window.computeBudgetAlerts = computeBudgetAlerts;
+window.renderFinanceProSuite = renderFinanceProSuite;
+window.updateTransferPreview = updateTransferPreview;
+window.initFinanceProFeatures = initFinanceProFeatures;
+window.ensureValidCategoryId = ensureValidCategoryId;
+window.getFilteredTransactions = getFilteredTransactions;
+window.renderFinanceModule = renderFinanceModule;
+window.renderNetWorthChart = renderNetWorthChart;
+window.renderExpenseDonut = renderExpenseDonut;
+window.populateFinanceSelects = populateFinanceSelects;
+window.renderPlannedPayments = renderPlannedPayments;
+window.updateConfirmConversionPreview = updateConfirmConversionPreview;
+window.advancePlannedDate = advancePlannedDate;
+window.renderQuickExpensePresets = renderQuickExpensePresets;
+window.renderRule503020 = renderRule503020;

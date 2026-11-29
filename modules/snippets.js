@@ -182,3 +182,9 @@ document.addEventListener('click', async (e) => {
 
 window.renderSnippetsModule = renderSnippetsModule;
 window.loadTechSnippets = loadTechSnippets;
+// Exportación global automática
+window.saveLocalSnippets = saveLocalSnippets;
+window.loadTechSnippets = loadTechSnippets;
+window.extractTemplateVars = extractTemplateVars;
+window.resolveSnippetCode = resolveSnippetCode;
+window.renderSnippetsModule = renderSnippetsModule;

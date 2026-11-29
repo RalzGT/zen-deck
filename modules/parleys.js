@@ -1263,3 +1263,29 @@ document.addEventListener('change', (e) => {
   }
 });
 window.loadParleys = loadParleys;
+
+// Exportación global automática
+window.injectParleysMarketBar = injectParleysMarketBar;
+window.copySlipToClipboard = copySlipToClipboard;
+window.buildMatchMarkets = buildMatchMarkets;
+window.parseWinRateFromRecord = parseWinRateFromRecord;
+window.fetchJsonWithProxyFallback = fetchJsonWithProxyFallback;
+window.loadParleys = loadParleys;
+window.fetchLiveFixturesFromESPN = fetchLiveFixturesFromESPN;
+window.buildSmartAutoParleys = buildSmartAutoParleys;
+window.renderDynamicLeaguePills = renderDynamicLeaguePills;
+window.filterParleyMatches = filterParleyMatches;
+window.renderMarketGroupHTML = renderMarketGroupHTML;
+window.renderParleysModule = renderParleysModule;
+window.renderSlip = renderSlip;
+window.getMatchExclusionGroup = getMatchExclusionGroup;
+window.estimateMatchPoissonLambdas = estimateMatchPoissonLambdas;
+window.computePoissonOverUnder = computePoissonOverUnder;
+window.getSliderLineForMatch = getSliderLineForMatch;
+window.buildCatraplayMarkets = buildCatraplayMarkets;
+window.resolveDynamicMatchOption = resolveDynamicMatchOption;
+window.getTeamMonogram = getTeamMonogram;
+window.renderGoalSliderBlockHTML = renderGoalSliderBlockHTML;
+window.renderCatraMarketSection = renderCatraMarketSection;
+window.renderCatraBarsHTML = renderCatraBarsHTML;
+window.renderCatraplayMatchDetail = renderCatraplayMatchDetail;

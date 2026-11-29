@@ -935,6 +935,7 @@ async function handleChangePassword(e) {
 }
 
 async function enterApp(user) {
+  await Promise.all(['life', 'finance', 'parleys', 'gaming', 'snippets'].map(ensureZenModule));
   if (!user) return;
   if (state.user?.id === user.id && state.hydrationComplete) {
     $('#auth-view').classList.add('hidden');
