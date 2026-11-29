@@ -156,6 +156,79 @@ def fetch_bookmaker_odds(odds_key, api_key):
     return lookup
 
 
+def fetch_odds_api_fallback_matches(odds_key, league_name, api_key, now_utc):
+    """Construye partidos y probabilidades desde The Odds API si ESPN falla."""
+    if not odds_key or not api_key:
+        return [], False
+    url = (
+        f"https://api.the-odds-api.com/v4/sports/{odds_key}/odds/"
+        f"?apiKey={urllib.parse.quote(api_key)}&regions=eu&markets=h2h&oddsFormat=decimal"
+    )
+    data = fetch_json_with_retries([url], timeout=12, retries=2)
+    if not isinstance(data, list):
+        return [], False
+
+    cutoff = now_utc + timedelta(days=5)
+    fallback_matches = []
+    for ev in data:
+        commence = ev.get("commence_time", "")
+        try:
+            dt = datetime.fromisoformat(commence.replace("Z", "+00:00"))
+            if dt < now_utc - timedelta(hours=2) or dt > cutoff:
+                continue
+        except Exception:
+            pass
+
+        home_name = ev.get("home_team") or "Local"
+        away_name = ev.get("away_team") or "Visita"
+        bookmakers = ev.get("bookmakers", [])
+        if not bookmakers:
+            continue
+        h2h = next((m for m in bookmakers[0].get("markets", []) if m.get("key") == "h2h"), None)
+        if not h2h:
+            continue
+
+        outcomes = {o.get("name", ""): float(o.get("price", 0)) for o in h2h.get("outcomes", [])}
+        h_odd = outcomes.get(home_name, 0)
+        a_odd = outcomes.get(away_name, 0)
+        d_odd = next((float(o.get("price", 0)) for o in h2h.get("outcomes", []) if o.get("name", "").lower() == "draw"), 0)
+        if h_odd <= 1.0 or a_odd <= 1.0:
+            continue
+
+        inv_h = 1.0 / h_odd
+        inv_a = 1.0 / a_odd
+        inv_d = (1.0 / d_odd) if d_odd > 1.0 else 0.27
+        tot = (inv_h + inv_a + inv_d) or 1.0
+        p_home = round((inv_h / tot) * 100)
+        p_away = round((inv_a / tot) * 100)
+        p_draw = max(12, 100 - p_home - p_away)
+        p_over25 = min(72, max(38, round(44 + abs(p_home - p_away) * 0.45)))
+        p_btts_yes = min(70, max(36, round(62 - abs(p_home - p_away) * 0.35)))
+
+        fallback_matches.append({
+            "id": str(ev.get("id", f"odds-{len(fallback_matches)}")),
+            "league": league_name,
+            "date": commence,
+            "home": home_name,
+            "away": away_name,
+            "homeRecord": "",
+            "awayRecord": "",
+            "odds": {
+                "home": round(h_odd, 2),
+                "draw": round(d_odd, 2) if d_odd > 1.0 else prob_to_odd(p_draw),
+                "away": round(a_odd, 2),
+            },
+            "probabilities": {
+                "home": p_home,
+                "draw": p_draw,
+                "away": p_away,
+                "over25": p_over25,
+                "bttsYes": p_btts_yes,
+            },
+        })
+    return fallback_matches, True
+
+
 def fetch_league_scoreboard(slug, league_name, date_range, bookmaker_lookup):
     """Retorna (upcoming_matches, completed_results, ok_flag)."""
     urls = [
@@ -432,6 +505,12 @@ def main():
 
     for lg, (lg_matches, lg_completed, ok) in results:
         all_completed.update(lg_completed)
+
+        if not ok and odds_api_key and lg.get("odds_key"):
+            fb_matches, fb_ok = fetch_odds_api_fallback_matches(lg["odds_key"], lg["name"], odds_api_key, now_utc)
+            if fb_ok:
+                lg_matches = fb_matches
+                ok = True
 
         if not ok:
             failed_leagues.append(lg["name"])

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'zen-deck-v36';
+const CACHE_NAME = 'zen-deck-v37';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './modules/core.js',
   './app.js',
   './modules/life.js',
   './modules/finance.js',

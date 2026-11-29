@@ -188,3 +188,14 @@ window.loadTechSnippets = loadTechSnippets;
 window.extractTemplateVars = extractTemplateVars;
 window.resolveSnippetCode = resolveSnippetCode;
 window.renderSnippetsModule = renderSnippetsModule;
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#export-snippets-btn')) {
+    downloadJsonBackup(`zen-deck-snippets-${todayISO()}.json`, {
+      exportedAt: new Date().toISOString(),
+      total: state.techSnippets.length,
+      snippets: state.techSnippets
+    });
+    showToast('Respaldo de snippets JSON descargado.');
+  }
+});

@@ -193,89 +193,7 @@ const state = {
 /* ==========================================================================
    3. UTILIDADES Y MICRO-INTERACCIONES ZENFX
    ========================================================================== */
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-
-function todayISO() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function localDayISO(dateInput) {
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function uid(prefix = 'id') {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function isUUID(val) {
-  return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
-}
-
-function escapeHTML(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function formatMoney(amount, currency = 'HNL') {
-  const num = Number(amount) || 0;
-  return `${currency} ${num.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`;
-}
-
-function convertCurrency(amount, from, to) {
-  const val = Number(amount) || 0;
-  if (from === to) return val;
-  const fromRate = state.ratesUSD[from] || FALLBACK_RATES_USD[from] || 1;
-  const toRate = state.ratesUSD[to] || FALLBACK_RATES_USD[to] || 1;
-  const inUSD = val / fromRate;
-  return inUSD * toRate;
-}
-
-function showToast(message) {
-  const existing = $('.zen-toast');
-  if (existing) existing.remove();
-  const toast = document.createElement('div');
-  toast.className = 'zen-toast';
-  toast.textContent = message;
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(8px)';
-    toast.style.transition = 'all 200ms ease';
-    setTimeout(() => toast.remove(), 220);
-  }, 2600);
-}
-
-function spawnParticles(x, y, color = '#38bdf8') {
-  for (let i = 0; i < 10; i++) {
-    const p = document.createElement('span');
-    p.className = 'zen-particle';
-    const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
-    const dist = 28 + Math.random() * 34;
-    p.style.left = `${x}px`;
-    p.style.top = `${y}px`;
-    p.style.color = color;
-    p.style.background = color;
-    p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
-    p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
-    document.body.appendChild(p);
-    setTimeout(() => p.remove(), 580);
-  }
-}
-
+// Utilidades compartidas cargadas desde modules/core.js
 function initZenFX() {
   document.addEventListener('pointerdown', (e) => {
     const target = e.target.closest('.glass-btn, .icon-btn, .nav-pill, .seg-btn, .odd-chip, .pulse-tile');
@@ -4787,6 +4705,8 @@ function scheduleUnifiedPrefsSync() {
         ...(ws._prefs || {}),
         hiddenModules: state.hiddenModules || [],
         rouletteManual: state.rouletteManualItems || [],
+        rouletteHistory: state.rouletteHistory || [],
+        gamingSessionHistory: state.gamingSessionHistory || [],
         gamingSquad: state.gamingSquad || {},
         appearance: state.appearance || DEFAULT_APPEARANCE,
         reminders: state.reminders || [],
@@ -5187,6 +5107,9 @@ loadUserState = async function () {
     try {
       const { data } = await sb.from('profiles').select('widget_sizes').eq('id', state.user.id).maybeSingle();
       const prefs = data?.widget_sizes?._prefs;
+      if (Array.isArray(prefs?.rouletteHistory) && prefs.rouletteHistory.length) { state.rouletteHistory = prefs.rouletteHistory; localStorage.setItem('zen_roulette_history_v1', JSON.stringify(state.rouletteHistory)); }
+      if (Array.isArray(prefs?.gamingSessionHistory) && prefs.gamingSessionHistory.length) { state.gamingSessionHistory = prefs.gamingSessionHistory; localStorage.setItem('zen_gaming_sessions_v1', JSON.stringify(state.gamingSessionHistory)); }
+      if (typeof renderCoopPollAndHistory === 'function') renderCoopPollAndHistory();
       if (applyRemoteWidgetPrefs(prefs)) {
         hasRemotePrefs = true;
         if (Array.isArray(prefs.reminders)) {
@@ -5864,17 +5787,47 @@ $('#import-theme-code-btn')?.addEventListener('click', () => {
   const params = new URLSearchParams(window.location.search);
   const mod = params.get('module');
   const action = params.get('action');
+  const roomParam = params.get('room');
   const coopRaw = params.get('coop');
-  if (coopRaw) {
+  if (roomParam) {
+    setTimeout(() => {
+      switchModule('gaming-module');
+      window.initCoopRealtimeRoom?.(roomParam);
+    }, 180);
+  } else if (coopRaw) {
     try {
       const decoded = JSON.parse(decodeURIComponent(escape(atob(coopRaw))));
       if (Array.isArray(decoded)) localStorage.setItem('zen_coop_poll_v1', JSON.stringify(decoded));
     } catch (_) {}
     setTimeout(() => switchModule('gaming-module'), 180);
   } else if (action === 'gasto') {
-    setTimeout(() => { switchModule('finance-module'); setTimeout(() => $('#fin-tx-amount')?.focus(), 250); }, 180);
+    const qAmt = params.get('amount') || '';
+    const qDesc = params.get('desc') || '';
+    const qCat = (params.get('cat') || '').trim().toLowerCase();
+    const qCur = (params.get('currency') || '').trim().toUpperCase();
+    setTimeout(() => {
+      switchModule('finance-module');
+      setTimeout(() => {
+        if ($('#fin-tx-type')) { $('#fin-tx-type').value = 'expense'; if (typeof populateFinanceSelects === 'function') populateFinanceSelects(); }
+        if (qCur && $('#fin-tx-currency')) $('#fin-tx-currency').value = qCur;
+        if (qAmt && $('#fin-tx-amount')) $('#fin-tx-amount').value = qAmt;
+        if (qDesc && $('#fin-tx-desc')) $('#fin-tx-desc').value = qDesc;
+        if (qCat && $('#fin-tx-category')) {
+          const catMatch = state.categories.find((c) => c.type === 'expense' && c.name.toLowerCase().includes(qCat));
+          if (catMatch) $('#fin-tx-category').value = catMatch.id;
+        }
+        $('#fin-tx-amount')?.focus();
+      }, 280);
+    }, 180);
   } else if (action === 'tarea') {
-    setTimeout(() => { switchModule('dashboard-module'); setTimeout(() => $('#todo-input')?.focus(), 250); }, 180);
+    const qTitle = params.get('title') || '';
+    setTimeout(() => {
+      switchModule('dashboard-module');
+      setTimeout(() => {
+        if (qTitle && $('#todo-input')) $('#todo-input').value = qTitle;
+        $('#todo-input')?.focus();
+      }, 250);
+    }, 180);
   } else if (action === 'ruleta') {
     setTimeout(() => { switchModule('gaming-module'); setTimeout(() => $('#spin-roulette-btn')?.click(), 320); }, 180);
   } else if (mod && MODULE_THEMES[mod]) {

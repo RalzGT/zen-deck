@@ -526,6 +526,7 @@ function initFinanceProFeatures() {
       state.savingsGoal = { title, target, currency };
       syncProfileToSupabase();
       renderQuickExpensePresets();
+  renderMonthOverMonthComparison(dispCur);
   renderRule503020(txs, income, dispCur);
   renderFinanceProSuite();
       showToast('Meta de ahorro actualizada.');
@@ -727,6 +728,7 @@ function renderFinanceModule() {
   }
 
   renderQuickExpensePresets();
+  renderMonthOverMonthComparison(dispCur);
   renderRule503020(txs, income, dispCur);
   renderFinanceProSuite();
   updatePulseWidget();
@@ -936,7 +938,7 @@ function renderQuickExpensePresets() {
   bar.innerHTML = QUICK_EXPENSE_PRESETS.map((p, idx) =>
     `<button type="button" class="nav-pill" style="padding:0.24rem 0.62rem; font-size:0.74rem;" data-quick-preset="${idx}">${escapeHTML(p.label)}</button>`
   ).join('') +
-  `<button type="button" id="open-fin-csv-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem; margin-left:auto;">Importar CSV</button>`;
+  `<div style="display:flex; gap:0.35rem; margin-left:auto;"><button type="button" id="open-fin-csv-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Importar CSV</button><button type="button" id="export-fin-backup-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Respaldo JSON</button></div>`;
 }
 
 document.addEventListener('click', (e) => {
@@ -1104,3 +1106,70 @@ window.updateConfirmConversionPreview = updateConfirmConversionPreview;
 window.advancePlannedDate = advancePlannedDate;
 window.renderQuickExpensePresets = renderQuickExpensePresets;
 window.renderRule503020 = renderRule503020;
+
+function renderMonthOverMonthComparison(dispCur) {
+  const box = $('#fin-mom-comparison');
+  if (!box) return;
+  const now = new Date();
+  const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const sumMonth = (ym) => {
+    let inc = 0;
+    let exp = 0;
+    state.transactions.forEach((t) => {
+      if (!String(t.date || '').startsWith(ym)) return;
+      const amt = convertCurrency(t.amount, t.currency || 'HNL', dispCur);
+      if (t.type === 'income') inc += amt;
+      else exp += amt;
+    });
+    return { inc, exp };
+  };
+
+  const cur = sumMonth(curYM);
+  const prev = sumMonth(prevYM);
+  const expDiffPct = prev.exp > 0 ? Math.round(((cur.exp - prev.exp) / prev.exp) * 100) : 0;
+  const incDiffPct = prev.inc > 0 ? Math.round(((cur.inc - prev.inc) / prev.inc) * 100) : 0;
+  const expBadgeColor = expDiffPct > 0 ? '#f43f5e' : '#10b981';
+  const incBadgeColor = incDiffPct >= 0 ? '#10b981' : '#f43f5e';
+
+  box.innerHTML = `
+    <div class="bar-label-row" style="font-size:0.75rem;">
+      <span class="muted-text">Gasto mes actual vs. anterior</span>
+      <span>
+        <strong>${formatMoney(cur.exp, dispCur)}</strong>
+        <span style="color:${expBadgeColor}; font-weight:600; margin-left:0.25rem;">
+          (${expDiffPct >= 0 ? '+' : ''}${expDiffPct}%)
+        </span>
+      </span>
+    </div>
+    <div class="bar-label-row" style="font-size:0.75rem; margin-top:0.2rem;">
+      <span class="muted-text">Ingreso mes actual vs. anterior</span>
+      <span>
+        <strong>${formatMoney(cur.inc, dispCur)}</strong>
+        <span style="color:${incBadgeColor}; font-weight:600; margin-left:0.25rem;">
+          (${incDiffPct >= 0 ? '+' : ''}${incDiffPct}%)
+        </span>
+      </span>
+    </div>
+  `;
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#export-fin-backup-btn')) {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      currency: state.financeCurrency,
+      accounts: state.accounts,
+      categories: state.categories,
+      transactions: state.transactions,
+      plannedPayments: state.plannedPayments,
+      categoryBudgets: state.categoryBudgets,
+      savingsGoal: state.savingsGoal
+    };
+    downloadJsonBackup(`zen-deck-finanzas-${todayISO()}.json`, payload);
+    showToast('Respaldo financiero JSON descargado.');
+  }
+});
+window.renderMonthOverMonthComparison = renderMonthOverMonthComparison;
