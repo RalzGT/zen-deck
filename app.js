@@ -2160,11 +2160,30 @@ function initEventListeners() {
     const del = e.target.closest('[data-todo-del]');
     if (!del) return;
     const id = del.dataset.todoDel;
+    const backupTodo = state.todos.find((t) => t.id === id);
     if (state.user && isUUID(id)) {
       await sb.from('todos').delete().eq('id', id);
     }
     state.todos = state.todos.filter((t) => t.id !== id);
     renderTodos();
+    if (backupTodo) {
+      showToast('Tarea eliminada.', {
+        onUndo: async () => {
+          const restored = { ...backupTodo };
+          if (state.user) {
+            const { data } = await sb.from('todos').insert({
+              user_id: state.user.id,
+              text: restored.text,
+              completed: !!restored.completed
+            }).select().single();
+            if (data?.id) restored.id = data.id;
+          }
+          state.todos.unshift(restored);
+          renderTodos();
+          showToast('Tarea restaurada.');
+        }
+      });
+    }
   });
 
   // Recordatorios (reminders con persistencia local + IndexedDB + Supabase)
@@ -2205,6 +2224,7 @@ function initEventListeners() {
     const del = e.target.closest('[data-rem-del]');
     if (!del) return;
     const id = del.dataset.remDel;
+    const backupRem = state.reminders.find((r) => String(r.id) === String(id));
     if (state.user && isUUID(id)) {
       await sb.from('reminders').delete().eq('id', id);
     }
@@ -2212,6 +2232,26 @@ function initEventListeners() {
     if (typeof persistRemindersBackup === 'function') await persistRemindersBackup();
     renderReminders();
     updatePulseWidget();
+    if (backupRem) {
+      showToast('Recordatorio eliminado.', {
+        onUndo: async () => {
+          const restored = { ...backupRem };
+          if (state.user) {
+            const { data } = await sb.from('reminders').insert({
+              user_id: state.user.id,
+              title: restored.title,
+              remind_at: restored.remindAt || restored.date
+            }).select().single();
+            if (data?.id) restored.id = data.id;
+          }
+          state.reminders.unshift(restored);
+          if (typeof persistRemindersBackup === 'function') await persistRemindersBackup();
+          renderReminders();
+          updatePulseWidget();
+          showToast('Recordatorio restaurado.');
+        }
+      });
+    }
   });
 
   // Panel de Vida
@@ -2385,11 +2425,32 @@ function initEventListeners() {
     const del = e.target.closest('[data-acc-del]');
     if (!del) return;
     const id = del.dataset.accDel;
+    const backupAcc = state.accounts.find((a) => a.id === id);
     if (state.user && isUUID(id)) {
       await sb.from('finance_accounts').delete().eq('id', id);
     }
     state.accounts = state.accounts.filter((a) => a.id !== id);
     renderFinanceModule();
+    if (backupAcc) {
+      showToast(`Cuenta "${backupAcc.name}" eliminada.`, {
+        onUndo: async () => {
+          const restored = { ...backupAcc };
+          if (state.user) {
+            const { data } = await sb.from('finance_accounts').insert({
+              user_id: state.user.id,
+              name: restored.name,
+              type: restored.type || 'bank',
+              currency: restored.currency || 'HNL',
+              balance: Number(restored.balance) || 0
+            }).select().single();
+            if (data?.id) restored.id = data.id;
+          }
+          state.accounts.push(restored);
+          renderFinanceModule();
+          showToast('Cuenta restaurada.');
+        }
+      });
+    }
   });
 
   $('#toggle-new-cat-btn')?.addEventListener('click', () => {
@@ -2524,8 +2585,37 @@ function initEventListeners() {
       }
     }
 
+    const backupTx = { ...tx };
     state.transactions = state.transactions.filter((t) => t.id !== id);
     renderFinanceModule();
+    showToast('Movimiento eliminado.', {
+      onUndo: async () => {
+        const restored = { ...backupTx };
+        if (state.user) {
+          const { data } = await sb.from('finance_transactions').insert({
+            user_id: state.user.id,
+            account_id: isUUID(restored.accountId) ? restored.accountId : null,
+            category_id: isUUID(restored.categoryId) ? restored.categoryId : null,
+            type: restored.type,
+            amount: Number(restored.amount) || 0,
+            currency: restored.currency || 'HNL',
+            description: restored.description,
+            tx_date: restored.date
+          }).select().single();
+          if (data?.id) restored.id = data.id;
+        }
+        const targetAcc = state.accounts.find((a) => a.id === restored.accountId);
+        if (targetAcc) {
+          targetAcc.balance = Number(targetAcc.balance) + (restored.type === 'income' ? Number(restored.amount) : -Number(restored.amount));
+          if (state.user && isUUID(targetAcc.id)) {
+            await sb.from('finance_accounts').update({ balance: targetAcc.balance }).eq('id', targetAcc.id);
+          }
+        }
+        state.transactions.unshift(restored);
+        renderFinanceModule();
+        showToast('Movimiento restaurado.');
+      }
+    });
   });
 
   $('#toggle-new-plan-form-btn')?.addEventListener('click', () => {

@@ -938,7 +938,7 @@ function renderQuickExpensePresets() {
   bar.innerHTML = QUICK_EXPENSE_PRESETS.map((p, idx) =>
     `<button type="button" class="nav-pill" style="padding:0.24rem 0.62rem; font-size:0.74rem;" data-quick-preset="${idx}">${escapeHTML(p.label)}</button>`
   ).join('') +
-  `<div style="display:flex; gap:0.35rem; margin-left:auto;"><button type="button" id="open-fin-csv-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Importar CSV</button><button type="button" id="export-fin-backup-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Respaldo JSON</button></div>`;
+  `<div style="display:flex; gap:0.35rem; margin-left:auto;"><button type="button" id="open-fin-csv-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Importar desde Excel / CSV</button><button type="button" id="export-fin-backup-btn" class="glass-btn" style="padding:0.24rem 0.62rem; font-size:0.74rem;">Respaldo JSON</button></div>`;
 }
 
 document.addEventListener('click', (e) => {
@@ -1003,6 +1003,7 @@ function renderRule503020(txs, incomeDisp, dispCur) {
 }
 
 let parsedCsvRows = [];
+window.setFinanceImportRows = (rows) => { parsedCsvRows = Array.isArray(rows) ? rows : []; };
 
 $('#close-fin-csv-btn')?.addEventListener('click', () => $('#fin-csv-modal')?.classList.add('hidden'));
 $('#fin-csv-file-input')?.addEventListener('change', async (e) => {

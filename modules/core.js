@@ -51,19 +51,44 @@ function convertCurrency(amount, from, to) {
   return (val / fromRate) * toRate;
 }
 
-function showToast(message) {
+function showToast(message, options = {}) {
   const existing = $('.zen-toast');
   if (existing) existing.remove();
   const toast = document.createElement('div');
   toast.className = 'zen-toast';
-  toast.textContent = message;
-  document.body.appendChild(toast);
-  setTimeout(() => {
+  toast.style.display = 'flex';
+  toast.style.alignItems = 'center';
+  toast.style.gap = '0.65rem';
+
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  toast.appendChild(msgSpan);
+
+  let dismissed = false;
+  const dismissToast = () => {
+    if (dismissed) return;
+    dismissed = true;
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(8px)';
     toast.style.transition = 'all 200ms ease';
     setTimeout(() => toast.remove(), 220);
-  }, 2600);
+  };
+
+  if (options && typeof options.onUndo === 'function') {
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'zen-toast-undo-btn';
+    undoBtn.textContent = options.undoLabel || 'Deshacer';
+    undoBtn.addEventListener('click', async () => {
+      dismissToast();
+      await options.onUndo();
+    });
+    toast.appendChild(undoBtn);
+  }
+
+  document.body.appendChild(toast);
+  const duration = options && typeof options.onUndo === 'function' ? 6000 : 2800;
+  setTimeout(dismissToast, duration);
 }
 
 function spawnParticles(x, y, color = '#38bdf8') {
