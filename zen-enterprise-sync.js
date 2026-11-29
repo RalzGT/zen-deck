@@ -118,7 +118,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. ONBOARDING OBLIGATORIO DE MÓDULOS EN PRIMER REGISTRO
+     3. ONBOARDING DE MÓDULOS (SOLO USUARIOS NUEVOS O SIN CONFIGURAR EN NUBE)
      ------------------------------------------------------------------------ */
   function getOnboardingStorageKey(user) {
     const uidVal = user?.id || state.user?.id || 'guest';
@@ -128,6 +128,193 @@
   function renderEnterpriseOnboardingModal(defaultHidden = EXECUTIVE_DEFAULT_HIDDEN) {
     const modal = document.getElementById('onboarding-modal');
     const grid = document.getElementById('onboarding-modules-grid');
+    if (!modal || !grid) return;
+
+    const hiddenSet = new Set(defaultHidden);
+    grid.innerHTML = ENTERPRISE_ONBOARDING_MODULES.map(
+      (m) => `
+      <label class="onboarding-module-option">
+        <input type="checkbox" name="onboard-mod" value="${m.id}" ${!hiddenSet.has(m.id) ? 'checked' : ''} />
+        <div>
+          <span class="onboarding-module-title">${m.label}</span>
+          <span class="onboarding-module-desc">${m.desc}</span>
+        </div>
+      </label>
+    `
+    ).join('');
+
+    modal.classList.remove('hidden');
+  }
+
+  async function persistOnboardingStateToCloud(newHidden, workspaceMode) {
+    if (!state.user) return;
+
+    // 1. Guardar en user_metadata de Supabase Auth (persiste aunque no exista fila en profiles)
+    try {
+      await sb.auth.updateUser({
+        data: {
+          zen_onboarding_done: true,
+          zen_hidden_modules: newHidden,
+          zen_workspace_mode: workspaceMode
+        }
+      });
+    } catch (_) {}
+
+    // 2. Guardar directamente en profiles.widget_sizes._prefs (sin debounce)
+    try {
+      const { data: existing } = await sb
+        .from('profiles')
+        .select('widget_sizes')
+        .eq('id', state.user.id)
+        .maybeSingle();
+
+      const currentWs =
+        existing?.widget_sizes && typeof existing.widget_sizes === 'object'
+          ? existing.widget_sizes
+          : { ...(state.widgetLayout || {}) };
+
+      const updatedWs = {
+        ...currentWs,
+        _prefs: {
+          ...(currentWs._prefs || {}),
+          onboardingDone: true,
+          hiddenModules: newHidden,
+          workspaceMode
+        }
+      };
+
+      const { error: updateErr } = await sb
+        .from('profiles')
+        .update({
+          widget_sizes: updatedWs,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', state.user.id);
+
+      if (updateErr) {
+        await sb.from('profiles').upsert(
+          {
+            id: state.user.id,
+            widget_sizes: updatedWs,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'id' }
+        );
+      }
+    } catch (_) {}
+  }
+
+  async function evaluateAndShowFirstTimeOnboarding() {
+    if (!state.user) return;
+
+    const uid = state.user.id;
+    const localDone = localStorage.getItem(getOnboardingStorageKey(state.user)) === '1';
+    const metaDone = state.user.user_metadata?.zen_onboarding_done === true;
+
+    // Si ya consta en memoria, caché local o metadatos de Auth, no volver a mostrar
+    if (state.onboardingDone === true || localDone || metaDone) {
+      state.onboardingDone = true;
+      try {
+        localStorage.setItem(getOnboardingStorageKey(state.user), '1');
+      } catch (_) {}
+
+      if (metaDone && Array.isArray(state.user.user_metadata?.zen_hidden_modules)) {
+        state.hiddenModules = state.user.user_metadata.zen_hidden_modules;
+        if (state.user.user_metadata?.zen_workspace_mode) {
+          state.workspaceMode = state.user.user_metadata.zen_workspace_mode;
+        }
+        try {
+          localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(state.hiddenModules));
+        } catch (_) {}
+        applyWorkspaceModeUI();
+      }
+      return;
+    }
+
+    // Consultar Supabase profiles antes de decidir si mostrar el formulario
+    try {
+      const { data } = await sb
+        .from('profiles')
+        .select('widget_sizes')
+        .eq('id', uid)
+        .maybeSingle();
+
+      const prefs = data?.widget_sizes?._prefs;
+      if (prefs?.onboardingDone === true) {
+        state.onboardingDone = true;
+        if (Array.isArray(prefs.hiddenModules)) {
+          state.hiddenModules = prefs.hiddenModules;
+          localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(prefs.hiddenModules));
+        }
+        if (prefs.workspaceMode) {
+          state.workspaceMode = prefs.workspaceMode;
+        }
+        localStorage.setItem(getOnboardingStorageKey(state.user), '1');
+        applyWorkspaceModeUI();
+        return;
+      }
+    } catch (_) {}
+
+    // Solo llega aquí si es usuario nuevo o usuario antiguo que nunca lo ha llenado
+    const initialHidden =
+      Array.isArray(state.hiddenModules) && state.hiddenModules.length
+        ? state.hiddenModules
+        : EXECUTIVE_DEFAULT_HIDDEN;
+
+    renderEnterpriseOnboardingModal(initialHidden);
+  }
+
+  const onboardingForm = document.getElementById('onboarding-modules-form');
+  if (onboardingForm) {
+    onboardingForm.addEventListener(
+      'submit',
+      async (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const checkedIds = Array.from(
+          onboardingForm.querySelectorAll('input[name="onboard-mod"]:checked')
+        ).map((el) => el.value);
+
+        if (!checkedIds.length) {
+          if (typeof window.showToast === 'function') {
+            window.showToast('Selecciona al menos un módulo para comenzar.');
+          }
+          return;
+        }
+
+        const newHidden = ENTERPRISE_ONBOARDING_MODULES
+          .map((m) => m.id)
+          .filter((id) => !checkedIds.includes(id));
+
+        const nextMode = newHidden.length === 0 ? 'full' : 'executive';
+
+        state.hiddenModules = newHidden;
+        state.onboardingDone = true;
+        state.workspaceMode = nextMode;
+
+        try {
+          localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(newHidden));
+          localStorage.setItem(getOnboardingStorageKey(state.user), '1');
+          if (state.user?.email) {
+            localStorage.removeItem(`zen_pending_onboarding_${state.user.email.toLowerCase()}`);
+          }
+        } catch (_) {}
+
+        applyWorkspaceModeUI();
+
+        const modal = document.getElementById('onboarding-modal');
+        if (modal) modal.classList.add('hidden');
+        if (typeof window.showToast === 'function') {
+          window.showToast(`Espacio configurado con ${checkedIds.length} módulo(s) activo(s).`);
+        }
+
+        await persistOnboardingStateToCloud(newHidden, nextMode);
+        window.syncProfileToSupabase();
+      },
+      true
+    );
+  }
     if (!modal || !grid) return;
 
     const hiddenSet = new Set(defaultHidden);
@@ -758,10 +945,6 @@
         };
 
         const payload = {
-          id: state.user.id,
-          email: state.user.email,
-          email_verified: isUserEmailVerified(state.user),
-          workspace_mode: state.workspaceMode || 'executive',
           weather_city: state.weatherCity?.name || 'San Pedro Sula, HN',
           weather_lat: state.weatherCity?.lat ?? 15.5042,
           weather_lon: state.weatherCity?.lon ?? -88.025,
@@ -779,8 +962,17 @@
           updated_at: new Date().toISOString()
         };
 
-        const { error } = await sb.from('profiles').upsert(payload, { onConflict: 'id' });
-        if (error) throw error;
+        const { error } = await sb
+          .from('profiles')
+          .update(payload)
+          .eq('id', state.user.id);
+
+        if (error) {
+          const { error: upsertErr } = await sb
+            .from('profiles')
+            .upsert({ id: state.user.id, ...payload }, { onConflict: 'id' });
+          if (upsertErr) throw upsertErr;
+        }
 
         setSyncIndicator('synced', 'Sincronizado · Tiempo real');
         const padStatus = document.getElementById('scratchpad-status');
