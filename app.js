@@ -935,7 +935,6 @@ async function handleChangePassword(e) {
 }
 
 async function enterApp(user) {
-  await Promise.all(['life', 'finance', 'parleys', 'gaming', 'snippets'].map(ensureZenModule));
   if (!user) return;
   if (state.user?.id === user.id && state.hydrationComplete) {
     $('#auth-view').classList.add('hidden');
@@ -1837,88 +1836,9 @@ function updatePulseWidget() {
   }
 }
 
-/* ==========================================================================
-   CARGADOR DINÁMICO DE MÓDULOS ES BAJO DEMANDA (import())
-   ========================================================================== */
-const ZEN_LOADED_MODULES = {};
-function ensureZenModule(name) {
-  if (!ZEN_LOADED_MODULES[name]) {
-    ZEN_LOADED_MODULES[name] = import(`./modules/${name}.js`);
-  }
-  return ZEN_LOADED_MODULES[name];
-}
-
-async function renderLifeModule(...args) {
-  await ensureZenModule('life');
-  if (window.renderLifeModule && window.renderLifeModule !== renderLifeModule) {
-    return window.renderLifeModule(...args);
-  }
-}
-async function syncGoogleData(...args) {
-  await ensureZenModule('life');
-  if (window.syncGoogleData && window.syncGoogleData !== syncGoogleData) {
-    return window.syncGoogleData(...args);
-  }
-}
-async function syncOutlookData(...args) {
-  await ensureZenModule('life');
-  if (window.syncOutlookData && window.syncOutlookData !== syncOutlookData) {
-    return window.syncOutlookData(...args);
-  }
-}
-async function refreshIcsSources(...args) {
-  await ensureZenModule('life');
-  if (window.refreshIcsSources && window.refreshIcsSources !== refreshIcsSources) {
-    return window.refreshIcsSources(...args);
-  }
-}
-async function connectGoogleAccount(...args) {
-  await ensureZenModule('life');
-  if (window.connectGoogleAccount && window.connectGoogleAccount !== connectGoogleAccount) {
-    return window.connectGoogleAccount(...args);
-  }
-}
-async function connectOutlookAccount(...args) {
-  await ensureZenModule('life');
-  if (window.connectOutlookAccount && window.connectOutlookAccount !== connectOutlookAccount) {
-    return window.connectOutlookAccount(...args);
-  }
-}
-async function renderFinanceModule(...args) {
-  await ensureZenModule('finance');
-  if (window.renderFinanceModule && window.renderFinanceModule !== renderFinanceModule) {
-    return window.renderFinanceModule(...args);
-  }
-}
-async function loadParleys(...args) {
-  await ensureZenModule('parleys');
-  if (window.loadParleys && window.loadParleys !== loadParleys) {
-    return window.loadParleys(...args);
-  }
-}
-async function renderGamingModule(...args) {
-  await ensureZenModule('gaming');
-  if (window.renderGamingModule && window.renderGamingModule !== renderGamingModule) {
-    return window.renderGamingModule(...args);
-  }
-}
-async function loadGamingItems(...args) {
-  await ensureZenModule('gaming');
-  if (window.loadGamingItems && window.loadGamingItems !== loadGamingItems) {
-    return window.loadGamingItems(...args);
-  }
-}
-async function renderSnippetsModule(...args) {
-  await ensureZenModule('snippets');
-  if (window.renderSnippetsModule && window.renderSnippetsModule !== renderSnippetsModule) {
-    return window.renderSnippetsModule(...args);
-  }
-}
-async function loadTechSnippets(...args) {
-  await ensureZenModule('snippets');
-  if (window.loadTechSnippets && window.loadTechSnippets !== loadTechSnippets) {
-    return window.loadTechSnippets(...args);
-  }
+// Compatibilidad con llamadas existentes a ensureZenModule()
+function ensureZenModule() {
+  return Promise.resolve();
 }
 /* ==========================================================================
    13. EVENTOS E INICIALIZACIÓN GLOBAL
