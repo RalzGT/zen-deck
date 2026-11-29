@@ -202,3 +202,15 @@ document.addEventListener('click', (e) => {
     showToast('Respaldo de snippets JSON descargado.');
   }
 });
+document.addEventListener('click', async (e) => {
+  const delSnpBtn = e.target.closest('[data-del-snippet]');
+  if (delSnpBtn) {
+    const id = delSnpBtn.dataset.delSnippet;
+    if (state.user && isUUID(id)) {
+      await sb.from('tech_snippets').delete().eq('id', id);
+    }
+    state.techSnippets = (state.techSnippets || []).filter((s) => String(s.id) !== String(id));
+    saveLocalSnippets();
+    renderSnippetsModule();
+  }
+});

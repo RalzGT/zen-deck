@@ -513,133 +513,7 @@ $('#pick-host-btn')?.addEventListener('click', () => {
 
 renderGamingSquad();
 
-// --- 15C. BITÁCORA TÉCNICA & SNIPPETS ---
-function saveLocalSnippets() {
-  try {
-    localStorage.setItem(SNIPPETS_LOCAL_KEY, JSON.stringify(state.techSnippets));
-  } catch (_) {}
-}
-
-async function loadTechSnippets() {
-  try {
-    const local = JSON.parse(localStorage.getItem(SNIPPETS_LOCAL_KEY) || '[]');
-    if (Array.isArray(local)) state.techSnippets = local;
-  } catch (_) {}
-
-  if (state.user) {
-    try {
-      const { data, error } = await sb
-        .from('tech_snippets')
-        .select('*')
-        .eq('user_id', state.user.id)
-        .order('created_at', { ascending: false });
-      if (!error && Array.isArray(data)) {
-        state.techSnippets = data.map((r) => ({
-          id: r.id,
-          title: r.title,
-          tag: r.tag || 'PowerShell',
-          code: r.code || '',
-          notes: r.notes || ''
-        }));
-        saveLocalSnippets();
-      }
-    } catch (_) {}
-  }
-  renderSnippetsModule();
-}
-
-function renderSnippetsModule() {
-  const container = $('#snippets-list');
-  const countPill = $('#snippets-count-pill');
-  if (!container) return;
-
-  if (countPill) {
-    countPill.textContent = `${state.techSnippets.length} item${state.techSnippets.length === 1 ? '' : 's'}`;
-  }
-
-  $$('#snippet-tag-filters .nav-pill').forEach((b) => {
-    b.classList.toggle('active', b.dataset.stag === state.snippetTagFilter);
-  });
-
-  const q = (state.snippetSearch || '').trim().toLowerCase();
-  const filtered = state.techSnippets.filter((sn) => {
-    const tagOk = state.snippetTagFilter === 'ALL' || sn.tag === state.snippetTagFilter;
-    const textOk =
-      !q ||
-      sn.title.toLowerCase().includes(q) ||
-      sn.code.toLowerCase().includes(q) ||
-      (sn.notes || '').toLowerCase().includes(q) ||
-      sn.tag.toLowerCase().includes(q);
-    return tagOk && textOk;
-  });
-
-  container.innerHTML = '';
-  if (!filtered.length) {
-    container.innerHTML = '<p class="muted-text">No hay snippets registrados para este filtro.</p>';
-    return;
-  }
-
-  filtered.forEach((sn) => {
-    const card = document.createElement('div');
-    card.className = 'snippet-card';
-    card.innerHTML = `
-      <div class="bar-label-row">
-        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
-          <strong style="font-size:0.88rem;">${escapeHTML(sn.title)}</strong>
-          <span class="glass-pill" style="font-size:0.7rem;">${escapeHTML(sn.tag)}</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:0.3rem;">
-          <button type="button" class="glass-btn primary" style="padding:0.2rem 0.55rem; font-size:0.74rem;" data-copy-text="${escapeHTML(sn.code)}">Copiar</button>
-          <button type="button" class="icon-btn" data-del-snippet="${escapeHTML(String(sn.id))}" title="Eliminar">✕</button>
-        </div>
-      </div>
-      <pre class="snippet-code-block"><code>${escapeHTML(sn.code)}</code></pre>
-      ${sn.notes ? `<div class="muted-text" style="font-size:0.76rem;">${escapeHTML(sn.notes)}</div>` : ''}
-    `;
-    container.appendChild(card);
-  });
-}
-
-$('#snippet-add-form')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const title = ($('#snippet-title-input')?.value || '').trim();
-  const tag = $('#snippet-tag-select')?.value || 'PowerShell';
-  const code = ($('#snippet-code-input')?.value || '').trim();
-  const notes = ($('#snippet-notes-input')?.value || '').trim();
-  if (!title || !code) return;
-
-  const snip = { id: uid('snp'), title, tag, code, notes };
-  if (state.user) {
-    try {
-      const { data } = await sb
-        .from('tech_snippets')
-        .insert({ user_id: state.user.id, title, tag, code, notes })
-        .select()
-        .single();
-      if (data?.id) snip.id = data.id;
-    } catch (_) {}
-  }
-
-  state.techSnippets.unshift(snip);
-  saveLocalSnippets();
-  $('#snippet-add-form').reset();
-  renderSnippetsModule();
-  showToast('Snippet guardado en tu bitácora.');
-});
-
-$('#snippet-tag-filters')?.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-stag]');
-  if (!btn) return;
-  state.snippetTagFilter = btn.dataset.stag;
-  renderSnippetsModule();
-});
-
-$('#snippet-search-input')?.addEventListener('input', (e) => {
-  state.snippetSearch = e.target.value || '';
-  renderSnippetsModule();
-});
-
-// Delegación global de clics para copiar, cambiar estado y eliminar
+// Delegación global de clics para copiar configs y gestionar biblioteca Gaming
 document.addEventListener('click', async (e) => {
   const copyBtn = e.target.closest('[data-copy-text]');
   if (copyBtn) {
@@ -656,7 +530,7 @@ document.addEventListener('click', async (e) => {
   const cycleBtn = e.target.closest('[data-cycle-game-status]');
   if (cycleBtn) {
     const id = cycleBtn.dataset.cycleGameStatus;
-    const game = state.gamingItems.find((g) => String(g.id) === String(id));
+    const game = (state.gamingItems || []).find((g) => String(g.id) === String(id));
     if (!game) return;
     const order = ['playing', 'queue', 'completed'];
     game.status = order[(order.indexOf(game.status) + 1) % order.length];
@@ -674,25 +548,11 @@ document.addEventListener('click', async (e) => {
     if (state.user && isUUID(id)) {
       await sb.from('gaming_items').delete().eq('id', id);
     }
-    state.gamingItems = state.gamingItems.filter((g) => String(g.id) !== String(id));
+    state.gamingItems = (state.gamingItems || []).filter((g) => String(g.id) !== String(id));
     saveLocalGamingItems();
     renderGamingModule();
-    return;
-  }
-
-  const delSnpBtn = e.target.closest('[data-del-snippet]');
-  if (delSnpBtn) {
-    const id = delSnpBtn.dataset.delSnippet;
-    if (state.user && isUUID(id)) {
-      await sb.from('tech_snippets').delete().eq('id', id);
-    }
-    state.techSnippets = state.techSnippets.filter((s) => String(s.id) !== String(id));
-    saveLocalSnippets();
-    renderSnippetsModule();
   }
 });
-
-
 // --- MEJORAS GAMING: SALA CO-OP EN TIEMPO REAL (SUPABASE) + SYNC HISTORIAL ---
 const COOP_POLL_KEY = 'zen_coop_poll_v1';
 const ROULETTE_HISTORY_KEY = 'zen_roulette_history_v1';
