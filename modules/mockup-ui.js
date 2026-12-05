@@ -1,0 +1,521 @@
+/* ==========================================================================
+   ZEN DECK — ADAPTADOR UI & MOTOR DE DATOS REALES (PASO 3)
+   Conecta state (Finanzas, Agenda, Correo en state.mails, Clima 3d y Parleys).
+   ========================================================================== */
+(function initZenMockupUI() {
+  let activeDashboardMailFilter = 'ALL';
+  let cachedParleysData = null;
+  let lastForecastKey = '';
+
+  const fmtLempira = (num) => {
+    const val = Number(num) || 0;
+    return 'L ' + val.toLocaleString('es-HN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  };
+
+  const esc = (str = '') =>
+    String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  function getGreetingByHour() {
+    const h = new Date().getHours();
+    if (h < 12) return 'Buenos días, Ralz';
+    if (h < 19) return 'Buenas tardes, Ralz';
+    return 'Buenas noches, Ralz';
+  }
+
+  function toHNL(amount, currency = 'HNL') {
+    if (typeof convertCurrency === 'function') {
+      return convertCurrency(Number(amount) || 0, currency || 'HNL', 'HNL');
+    }
+    return Number(amount) || 0;
+  }
+
+  function updateHeaderAndSubtitle() {
+    const titleEl = document.getElementById('welcome-user');
+    if (titleEl && (!titleEl.textContent || titleEl.textContent.includes('Espacio'))) {
+      titleEl.textContent = getGreetingByHour();
+    }
+
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('es-HN', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    });
+    const capitalizedDate = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+
+    const eventsCount = (typeof state !== 'undefined' && Array.isArray(state.calendarEvents))
+      ? state.calendarEvents.filter((ev) => new Date(ev.start || ev.date).getTime() >= Date.now() - 3600000).length
+      : 0;
+
+    const dueBillsCount = (typeof state !== 'undefined' && Array.isArray(state.plannedPayments))
+      ? state.plannedPayments.filter((p) => p.type === 'expense').length
+      : 0;
+
+    const subEl = document.getElementById('current-date');
+    if (subEl) {
+      subEl.textContent = `${capitalizedDate} · ${eventsCount} eventos y ${dueBillsCount} pagos planificados`;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     1. PATRIMONIO NETO REAL + FLUJO DEL MES + GRÁFICO SVG
+     ------------------------------------------------------------------------ */
+  function syncNetworthCard() {
+    if (typeof state === 'undefined' || !Array.isArray(state.accounts)) return;
+
+    const totalHNL = state.accounts.reduce(
+      (sum, acc) => sum + toHNL(acc.balance, acc.currency || 'HNL'),
+      0
+    );
+
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let monthIncome = 0;
+    let monthExpense = 0;
+
+    (state.transactions || []).forEach((tx) => {
+      if (!String(tx.date || '').startsWith(ym)) return;
+      const val = toHNL(tx.amount, tx.currency || 'HNL');
+      if (tx.type === 'income') monthIncome += val;
+      else monthExpense += val;
+    });
+
+    const monthSavings = Math.max(0, monthIncome - monthExpense);
+    const prevBase = Math.max(1, totalHNL - (monthIncome - monthExpense));
+    const diffPct = totalHNL > 0 ? (((totalHNL - prevBase) / prevBase) * 100).toFixed(1) : '0.0';
+
+    const targetNet = document.getElementById('zd-networth-val');
+    const elInc = document.getElementById('zd-net-income');
+    const elExp = document.getElementById('zd-net-expense');
+    const elSav = document.getElementById('zd-net-savings');
+    const badgeEl = document.querySelector('[data-widget-id="networth-overview"] .zd-pill');
+
+    if (targetNet) targetNet.textContent = fmtLempira(totalHNL);
+    if (elInc) elInc.textContent = `Ingresos ${fmtLempira(monthIncome)}`;
+    if (elExp) elExp.textContent = `Gastos ${fmtLempira(monthExpense)}`;
+    if (elSav) elSav.textContent = `Ahorro ${fmtLempira(monthSavings)}`;
+    if (badgeEl) {
+      const sign = Number(diffPct) >= 0 ? '+' : '';
+      badgeEl.textContent = `${sign}${diffPct} % este mes`;
+      badgeEl.className = `zd-pill ${Number(diffPct) >= 0 ? 'zd-pill-success' : 'zd-pill-danger'}`;
+    }
+
+    const card = document.querySelector('[data-widget-id="networth-overview"]');
+    const poly = card?.querySelector('polyline');
+    const area = card?.querySelector('polygon');
+    if (poly && area && (state.transactions || []).length > 0) {
+      const sorted = [...state.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+      const ptsVal = [totalHNL];
+      let cursor = totalHNL;
+      sorted.slice(0, 5).forEach((tx) => {
+        const val = toHNL(tx.amount, tx.currency || 'HNL');
+        cursor = tx.type === 'income' ? cursor - val : cursor + val;
+        ptsVal.unshift(Math.max(0, cursor));
+      });
+      while (ptsVal.length < 6) ptsVal.unshift(ptsVal[0] || 0);
+
+      const minV = Math.min(...ptsVal);
+      const maxV = Math.max(...ptsVal);
+      const span = Math.max(1, maxV - minV);
+      const coords = ptsVal.map((v, i) => {
+        const x = Math.round((i / 5) * 300);
+        const y = maxV === minV ? 36 : Math.round(58 - ((v - minV) / span) * 44);
+        return `${x},${y}`;
+      });
+      poly.setAttribute('points', coords.join(' '));
+      area.setAttribute('points', `0,70 ${coords.join(' ')} 300,70`);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     2. MI QUINCENA REAL (LIQUIDEZ - PAGOS PLANIFICADOS ANTES DEL CORTE)
+     ------------------------------------------------------------------------ */
+  function syncQuincenaCard() {
+    if (typeof state === 'undefined' || !Array.isArray(state.accounts)) return;
+
+    const now = new Date();
+    const day = now.getDate();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const targetDay = day <= 15 ? 15 : lastDay;
+    const daysLeft = Math.max(0, targetDay - day);
+    const monthShort = now.toLocaleDateString('es-HN', { month: 'short' });
+
+    const totalLiquidHNL = state.accounts.reduce(
+      (sum, acc) => sum + toHNL(acc.balance, acc.currency || 'HNL'),
+      0
+    );
+
+    const periodStart = day <= 15 ? 1 : 16;
+    const totalWindowDays = Math.max(1, targetDay - periodStart + 1);
+    const pctTimeLeft = Math.max(5, Math.min(100, Math.round(((daysLeft + 1) / totalWindowDays) * 100)));
+
+    let dueExpensesHNL = 0;
+    let dueBillsCount = 0;
+    (state.plannedPayments || []).forEach((p) => {
+      if (p.type !== 'expense' || !p.nextDate) return;
+      const d = new Date(`${p.nextDate}T12:00:00`);
+      if (d.getFullYear() === year && d.getMonth() === month && d.getDate() >= day && d.getDate() <= targetDay) {
+        dueExpensesHNL += toHNL(p.amount, p.currency || 'USD');
+        dueBillsCount += 1;
+      }
+    });
+
+    const disponibleQuincena = Math.max(0, totalLiquidHNL - dueExpensesHNL);
+
+    const valEl = document.getElementById('zd-quincena-val');
+    const subEl = document.getElementById('zd-quincena-sub');
+    const barEl = document.getElementById('zd-quincena-bar');
+    const daysEl = document.getElementById('zd-quincena-days');
+    const pctEl = document.getElementById('zd-quincena-pct');
+
+    if (valEl) valEl.textContent = fmtLempira(disponibleQuincena);
+    if (subEl) {
+      subEl.textContent = dueBillsCount > 0
+        ? `Estimado al ${targetDay} de ${monthShort}, tras ${dueBillsCount} pago${dueBillsCount === 1 ? '' : 's'} planificado${dueBillsCount === 1 ? '' : 's'}`
+        : `Disponible neto al ${targetDay} de ${monthShort}`;
+    }
+    if (barEl) barEl.style.width = `${pctTimeLeft}%`;
+    if (daysEl) daysEl.textContent = daysLeft === 0 ? 'Corte hoy' : `Faltan ${daysLeft} días`;
+    if (pctEl) pctEl.textContent = `${pctTimeLeft} % del periodo`;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. TU DÍA (EVENTOS + PAGOS POR VENCER + CORREOS EN STATE.MAILS)
+     ------------------------------------------------------------------------ */
+  function syncTuDiaCard() {
+    const card = document.querySelector('[data-widget-id="pulse"]');
+    if (!card || typeof state === 'undefined') return;
+
+    const items = [];
+    const now = Date.now();
+
+    (state.calendarEvents || [])
+      .filter((ev) => new Date(ev.start || ev.date).getTime() >= now - 1800000)
+      .sort((a, b) => new Date(a.start || a.date) - new Date(b.start || b.date))
+      .slice(0, 2)
+      .forEach((ev) => {
+        const dt = new Date(ev.start || ev.date);
+        const timeStr = dt.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+        const diffHrs = Math.max(0, Math.round((dt.getTime() - now) / 3600000));
+        items.push({
+          title: ev.title || 'Evento programado',
+          sub: `${ev.source || 'Calendario'} · ${timeStr}`,
+          pill: diffHrs === 0 ? 'Ahora' : diffHrs < 24 ? `En ${diffHrs} h` : dt.toLocaleDateString('es-HN', { day: 'numeric', month: 'short' }),
+          pillClass: 'zd-pill'
+        });
+      });
+
+    (state.plannedPayments || [])
+      .filter((p) => p.type === 'expense' && p.nextDate)
+      .sort((a, b) => new Date(a.nextDate) - new Date(b.nextDate))
+      .slice(0, 2)
+      .forEach((p) => {
+        const dt = new Date(`${p.nextDate}T12:00:00`);
+        const diffDays = Math.ceil((dt.getTime() - now) / 86400000);
+        if (diffDays <= 7) {
+          items.push({
+            title: `${p.title} · ${fmtLempira(toHNL(p.amount, p.currency || 'USD'))}`,
+            sub: `Planificado · ${p.nextDate}`,
+            pill: diffDays <= 0 ? 'Vence hoy' : diffDays === 1 ? 'Mañana' : `En ${diffDays} d`,
+            pillClass: 'zd-pill zd-pill-warning'
+          });
+        }
+      });
+
+    const recentMail = (state.mails || [])[0];
+    if (recentMail) {
+      items.push({
+        title: recentMail.subject || 'Nuevo mensaje',
+        sub: `${(recentMail.source || 'Gmail').toUpperCase()} · ${recentMail.from || 'Bandeja'}`,
+        pill: 'Correo',
+        pillClass: 'zd-pill'
+      });
+    }
+
+    if (!items.length) return;
+
+    const headerHTML = card.querySelector('.widget-header')?.outerHTML || '';
+    const rowsHTML = items.slice(0, 3).map((it) => `
+      <div class="zd-row">
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(it.title)}</div>
+          <div class="zd-muted" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(it.sub)}</div>
+        </div>
+        <span class="${it.pillClass}">${esc(it.pill)}</span>
+      </div>
+    `).join('');
+
+    card.innerHTML = headerHTML + rowsHTML;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. BANDEJA UNIFICADA REAL (STATE.MAILS + DETECCIÓN DE FACTURAS + MODAL)
+     ------------------------------------------------------------------------ */
+  function syncUnifiedInboxCard() {
+    const listEl = document.getElementById('zd-unified-inbox-list');
+    if (!listEl || typeof state === 'undefined' || !Array.isArray(state.mails) || !state.mails.length) {
+      return;
+    }
+
+    listEl.innerHTML = state.mails.slice(0, 5).map((mail, idx) => {
+      const src = (mail.source || 'gmail').toLowerCase();
+      const sender = mail.from || 'Remitente';
+      const initial = sender.replace(/["<]/g, '').trim().charAt(0).toUpperCase() || 'M';
+      const subject = mail.subject || '(Sin asunto)';
+      const billInfo = typeof detectBillInMail === 'function' ? detectBillInMail(mail) : null;
+      const visible = activeDashboardMailFilter === 'ALL' || src === activeDashboardMailFilter;
+
+      return `
+        <div class="zd-row zd-inbox-item" data-source="${esc(src)}" data-zd-mail-idx="${idx}" style="display:${visible ? 'flex' : 'none'}; cursor:pointer;">
+          <div style="display:flex; gap:12px; align-items:center; min-width:0; flex:1;">
+            <div class="zd-avatar-circle">${esc(initial)}</div>
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(sender)}</div>
+              <div class="zd-muted" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(subject)}</div>
+            </div>
+          </div>
+          ${
+            billInfo
+              ? `<span class="zd-pill zd-pill-warning">Cobro · ${billInfo.currency === 'USD' ? '$' : 'L '}${billInfo.amount}</span>`
+              : `<span class="zd-muted">${esc(mail.date ? String(mail.date).slice(0, 10) : src.toUpperCase())}</span>`
+          }
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* ------------------------------------------------------------------------
+     5. PARLEYS · HOY (DESDE STATE O DATA/PARLEYS.JSON)
+     ------------------------------------------------------------------------ */
+  async function syncParleysTodayCard() {
+    const card = document.querySelector('[data-widget-id="parleys-today"]');
+    if (!card) return;
+
+    let matches = (typeof state !== 'undefined' && Array.isArray(state.parleysMatches) && state.parleysMatches.length)
+      ? state.parleysMatches
+      : cachedParleysData;
+
+    if (!matches) {
+      try {
+        const res = await fetch('./data/parleys.json', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          matches = Array.isArray(json) ? json : (json.matches || json.games || []);
+          cachedParleysData = matches;
+        }
+      } catch (_) {}
+    }
+
+    if (!Array.isArray(matches) || !matches.length) return;
+
+    const topPicks = matches.slice(0, 2);
+    const rowsHTML = topPicks.map((m) => {
+      const home = m.homeTeam || m.home || 'Local';
+      const away = m.awayTeam || m.away || 'Visita';
+      const league = m.league || 'Liga';
+      const pick = m.bestPick || m.pick || '1X';
+      const odd = Number(m.bestOdd || m.odd || 1.5).toFixed(2);
+      const isMarket = Boolean(m.isMarketOdd || m.oddSource === 'market');
+
+      return `
+        <div class="zd-row">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(home)} – ${esc(away)}</div>
+            <div class="zd-muted">${esc(league)} · ${esc(pick)}</div>
+          </div>
+          <div style="text-align:right;">
+            <strong>${odd}</strong>
+            <div><span class="zd-pill ${isMarket ? 'zd-pill-success' : 'zd-pill-warning'}">${isMarket ? 'Mercado' : 'Estimada'}</span></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="zd-row">
+        <h3 class="zd-section-label">Parleys · hoy</h3>
+        <span class="zd-muted" style="font-size:11px;">Top picks del día</span>
+      </div>
+      ${rowsHTML}
+      <div class="zd-muted" style="font-size:11px; margin-top:auto;">Estimada: calculada por Zen Deck, no es cuota de casa.</div>
+    `;
+  }
+
+  function syncCurrencyCard() {
+    const rateText = document.getElementById('exchange-rate-value')?.textContent || '';
+    const match = rateText.match(/([\d.]+)/);
+    if (match) {
+      const usdHnl = parseFloat(match[1]);
+      if (usdHnl > 0) {
+        const usdEl = document.getElementById('zd-rate-usd');
+        const eurEl = document.getElementById('zd-rate-eur');
+        const mxnEl = document.getElementById('zd-rate-mxn');
+        if (usdEl) usdEl.textContent = `L ${usdHnl.toFixed(2)}`;
+        if (eurEl) eurEl.textContent = `L ${(usdHnl * 1.064).toFixed(2)}`;
+        if (mxnEl) mxnEl.textContent = `L ${(usdHnl * 0.055).toFixed(2)}`;
+      }
+    }
+    const updEl = document.getElementById('zd-rates-updated');
+    if (updEl) {
+      const now = new Date();
+      updEl.textContent = `Actualizado a las ${String(now.getHours()).padStart(2, '0')}:00`;
+    }
+  }
+
+  async function syncWeatherCard() {
+    const tempText = document.getElementById('weather-temp')?.textContent || '';
+    const descText = document.getElementById('weather-desc')?.textContent || '';
+    const cleanTemp = tempText.replace('C', '').trim();
+    if (cleanTemp && cleanTemp !== '--°') {
+      const tempTarget = document.getElementById('zd-weather-temp');
+      if (tempTarget) tempTarget.textContent = cleanTemp;
+    }
+    if (descText && !descText.includes('Cargando')) {
+      const descTarget = document.getElementById('zd-weather-desc');
+      if (descTarget) descTarget.textContent = descText;
+    }
+
+    const city = typeof state !== 'undefined' && state.weatherCity ? state.weatherCity : { lat: 15.5042, lon: -88.025 };
+    const fKey = `${city.lat},${city.lon}`;
+    if (lastForecastKey === fKey) return;
+
+    try {
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&daily=temperature_2m_max&forecast_days=4&timezone=auto`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const times = data?.daily?.time || [];
+      const maxTemps = data?.daily?.temperature_2m_max || [];
+      if (times.length >= 4 && maxTemps.length >= 4) {
+        lastForecastKey = fKey;
+        const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        const summary = [1, 2, 3].map((i) => {
+          const d = new Date(`${times[i]}T12:00:00`);
+          return `${dayNames[d.getDay()]} ${Math.round(maxTemps[i])}°`;
+        }).join(' · ');
+
+        const weatherCard = document.querySelector('[data-widget-id="weather"]');
+        const footerLine = weatherCard?.querySelector(':scope > .zd-muted');
+        if (footerLine && summary) footerLine.textContent = summary;
+      }
+    } catch (_) {}
+  }
+
+  function bindNavigationAndActions() {
+    document.getElementById('zd-search-trigger-btn')?.addEventListener('click', () => {
+      document.getElementById('open-cmd-palette-btn')?.click();
+    });
+
+    document.getElementById('zd-new-action-btn')?.addEventListener('click', () => {
+      document.getElementById('open-widget-modal-btn')?.click();
+    });
+
+    document.getElementById('zd-mobile-fab-btn')?.addEventListener('click', () => {
+      document.getElementById('open-widget-modal-btn')?.click();
+    });
+
+    document.getElementById('zd-unified-inbox-list')?.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-zd-mail-idx]');
+      if (!row || typeof state === 'undefined' || !Array.isArray(state.mails)) return;
+      const idx = Number(row.getAttribute('data-zd-mail-idx'));
+      const mail = state.mails[idx];
+      if (mail && typeof openMailPreviewModal === 'function') {
+        openMailPreviewModal(mail);
+      }
+    });
+
+    document.querySelectorAll('[data-zd-mail-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeDashboardMailFilter = chip.getAttribute('data-zd-mail-filter') || 'ALL';
+        document.querySelectorAll('[data-zd-mail-filter]').forEach((c) => {
+          c.classList.remove('active');
+          c.classList.add('zd-pill-outline');
+        });
+        chip.classList.add('active');
+        chip.classList.remove('zd-pill-outline');
+
+        document.querySelectorAll('#zd-unified-inbox-list .zd-inbox-item').forEach((row) => {
+          const itemSrc = row.getAttribute('data-source') || 'gmail';
+          row.style.display = (activeDashboardMailFilter === 'ALL' || itemSrc === activeDashboardMailFilter) ? 'flex' : 'none';
+        });
+      });
+    });
+
+    document.getElementById('zd-dashboard-add-task-btn')?.addEventListener('click', () => {
+      const input = document.getElementById('todo-input');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      }
+    });
+
+    document.querySelectorAll('.zd-mob-tab[data-mob-target]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.getAttribute('data-mob-target');
+        if (target === 'MORE') {
+          document.getElementById('mobile-more-sheet')?.classList.remove('hidden');
+          return;
+        }
+        const desktopNavBtn = document.querySelector(`.zd-sidebar-nav .nav-pill[data-target="${target}"]`);
+        if (desktopNavBtn) desktopNavBtn.click();
+
+        document.querySelectorAll('.zd-mob-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.zd-sidebar-nav .nav-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const target = pill.getAttribute('data-target');
+        document.querySelectorAll('.zd-mob-tab').forEach((t) => {
+          t.classList.toggle('active', t.getAttribute('data-mob-target') === target);
+        });
+      });
+    });
+  }
+
+  function hookLiveRenderers() {
+    ['updatePulseWidget', 'renderLifeModule', 'renderFinanceModule'].forEach((fnName) => {
+      const orig = window[fnName];
+      if (typeof orig === 'function' && !orig.__zdHooked) {
+        const wrapped = function (...args) {
+          const res = orig.apply(this, args);
+          runAllSyncs();
+          return res;
+        };
+        wrapped.__zdHooked = true;
+        window[fnName] = wrapped;
+      }
+    });
+  }
+
+  function runAllSyncs() {
+    updateHeaderAndSubtitle();
+    syncWeatherCard();
+    syncCurrencyCard();
+    syncNetworthCard();
+    syncQuincenaCard();
+    syncTuDiaCard();
+    syncUnifiedInboxCard();
+    syncParleysTodayCard();
+  }
+
+  window.syncZenMockupDashboard = runAllSyncs;
+
+  window.addEventListener('DOMContentLoaded', () => {
+    bindNavigationAndActions();
+    hookLiveRenderers();
+    runAllSyncs();
+    setTimeout(() => {
+      hookLiveRenderers();
+      runAllSyncs();
+    }, 1200);
+    setTimeout(runAllSyncs, 3200);
+    setInterval(runAllSyncs, 15000);
+  });
+})();

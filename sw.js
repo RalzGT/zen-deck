@@ -1,8 +1,9 @@
-const CACHE_NAME = 'zen-deck-v44';
+const CACHE_NAME = 'zen-deck-v45';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './zen-mockup-theme.css',
   './modules/core.js',
   './app.js',
   './modules/life.js',
@@ -12,6 +13,7 @@ const STATIC_ASSETS = [
   './modules/snippets.js',
   './modules/enterprise-ops.js',
   './modules/ux-assistant.js',
+  './modules/mockup-ui.js',
   './zen-enterprise-sync.js',
   './workers/ics-worker.js',
   './manifest.json',

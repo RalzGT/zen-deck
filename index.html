@@ -15,8 +15,9 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./zen-mockup-theme.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -108,284 +109,298 @@
   <!-- ==========================================
        VISTA 2: APLICACIÓN PRINCIPAL (ZEN DECK)
        ========================================== -->
-  <div id="app-view" class="app-shell hidden">
-    <header class="glass-card topbar">
-      <div class="header-title-group" style="flex: initial;">
-        <img src="./logo.png" alt="Zen Deck" class="brand-logo-topbar" />
-        <div class="topbar-user">
-          <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
-            <h2 id="welcome-user">Espacio Ejecutivo</h2>
-            <span id="zen-sync-badge" class="sync-status-pill" title="Estado de sincronización multidispositivo">
-              <span class="sync-dot"></span>
-              <span id="zen-sync-text">Sincronizado</span>
-            </span>
-          </div>
-          <p id="current-date" class="muted-text"></p>
+  <div id="app-view" class="app-shell zd-shell hidden">
+    <aside class="zd-sidebar" aria-label="Navegación principal">
+      <div class="zd-brand">
+        <div class="zd-brand-badge">Z</div>
+        <div>
+          <div class="zd-brand-title">Zen-Deck</div>
+          <div class="zd-brand-sub">By Ralz</div>
         </div>
       </div>
 
-      <nav class="module-nav" aria-label="Módulos principales">
-        <button type="button" class="nav-pill active" data-target="dashboard-module">Resumen Ejecutivo</button>
-        <button type="button" class="nav-pill" data-target="life-module">Agenda y Correo</button>
-        <button type="button" class="nav-pill" data-target="finance-module">Finanzas y Tesorería</button>
-        <button type="button" class="nav-pill" data-target="snippets-module">Base Técnica</button>
-        <button type="button" class="nav-pill hidden" data-target="parleys-module">Análisis Deportivo</button>
-        <button type="button" class="nav-pill hidden" data-target="gaming-module">Sala Co-Op</button>
+      <nav class="zd-sidebar-nav module-nav">
+        <button type="button" class="nav-pill active" data-target="dashboard-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10H3z"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button type="button" class="nav-pill" data-target="life-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span>Panel de Vida</span>
+        </button>
+        <button type="button" class="nav-pill" data-target="finance-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12"/><circle cx="16.5" cy="13.5" r="1.2"/></svg>
+          <span>Finanzas</span>
+        </button>
+        <button type="button" class="nav-pill" data-target="parleys-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+          <span>Parleys</span>
+        </button>
+        <button type="button" class="nav-pill" data-target="gaming-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+          <span>Gaming Hub</span>
+        </button>
+        <button type="button" class="nav-pill" data-target="snippets-module">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Bitácora</span>
+        </button>
       </nav>
 
-      <div class="topbar-actions">
-        <button type="button" id="workspace-mode-toggle-btn" class="glass-btn hover-glass" title="Alternar entre vista Ejecutiva y vista Completa">
-          <span>Modo Ejecutivo</span>
-        </button>
-        <button type="button" id="open-widget-modal-btn" class="glass-btn primary hover-glass">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span>Widget</span>
-        </button>
-        <button type="button" id="open-layout-modal-btn" class="glass-btn hover-glass">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>Vista</span>
-        </button>
-        <button type="button" id="toggle-layout-lock-btn" class="glass-btn hover-glass" title="Bloquear posición de widgets para evitar movimientos accidentales">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <span>Fijar Vista</span>
-        </button>
-        <button type="button" id="open-guided-tour-btn" class="glass-btn hover-glass" title="Ver guía rápida en 4 pasos">
-          <span>Guía</span>
-        </button>
-        <button type="button" id="open-password-modal-btn" class="icon-btn hover-glass" title="Seguridad y contraseña" aria-label="Seguridad y contraseña">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-        </button>
-        <button type="button" id="open-cmd-palette-btn" class="glass-btn hover-glass" title="Buscar en todo el sistema (Ctrl+K)">
-          <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span>Buscar</span>
-        </button>
-        <button type="button" id="guest-admin-login-btn" class="glass-btn hover-glass guest-only-btn" onclick="exitToAuthView()">Entrar (Admin)</button>
-        <button type="button" id="mobile-more-menu-btn" class="glass-btn hover-glass mobile-only-btn" aria-label="Más opciones">
-          <span>⋯ Más</span>
-        </button>
-        <button type="button" id="logout-btn" class="glass-btn danger hover-glass">Salir</button>
+      <div class="zd-sync-card">
+        <span class="zd-sync-dot"></span>
+        <div style="min-width:0; flex:1;">
+          <div id="zen-sync-text" style="font-size:12px; font-weight:600;">Sincronizado</div>
+          <div class="zd-muted" style="font-size:11px;">Supabase en línea</div>
+        </div>
+        <button type="button" id="logout-btn" class="icon-btn" title="Cerrar sesión" style="font-size:12px;">Salir</button>
       </div>
-    </header>
+    </aside>
+
+    <main class="zd-main">
+      <header class="zd-topbar">
+        <div>
+          <h1 id="welcome-user" class="zd-greeting-title">Buenos días, Ralz</h1>
+          <p id="current-date" class="zd-greeting-sub"></p>
+        </div>
+
+        <div class="zd-topbar-controls">
+          <button type="button" id="zd-search-trigger-btn" class="zd-search-trigger">
+            <span>Buscar en Zen-Deck...</span>
+            <span class="zd-pill">Ctrl K</span>
+          </button>
+
+          <button type="button" id="toggle-layout-lock-btn" class="zd-icon-square zd-desktop-only" title="Fijar vista">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </button>
+
+          <button type="button" id="open-layout-modal-btn" class="zd-icon-square zd-desktop-only" title="Personalizar vista">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          </button>
+
+          <button type="button" id="zd-new-action-btn" class="zd-btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Nuevo</span>
+          </button>
+
+          <!-- Botones ocultos para mantener compatibilidad 100% con app.js y ux-assistant.js -->
+          <div class="hidden">
+            <button type="button" id="open-widget-modal-btn"></button>
+            <button type="button" id="open-cmd-palette-btn"></button>
+            <button type="button" id="workspace-mode-toggle-btn"></button>
+            <button type="button" id="open-guided-tour-btn"></button>
+            <button type="button" id="open-password-modal-btn"></button>
+            <button type="button" id="guest-admin-login-btn" onclick="exitToAuthView()"></button>
+            <button type="button" id="mobile-more-menu-btn"></button>
+          </div>
+        </div>
+      </header>
 
     <!-- ==========================================
          MÓDULO 1: PANEL PRINCIPAL (9 WIDGETS + CUSTOM)
          ========================================== -->
     <section id="dashboard-module" class="module-stack">
-      <div class="bento-grid module-dropzone">
+      <div class="bento-grid module-dropzone zd-bento-12">
 
-        <!-- WIDGET 1: PULSO DEL DÍA -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="pulse" data-widget-title="Pulso del Día" data-default-size="1x1">
+        <!-- 1. TU DÍA (Span 5) -->
+        <article class="glass-card widget-card zen-widget zd-span-5" draggable="true" data-widget-id="pulse" data-widget-title="Tu día" data-default-size="1x1">
           <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Pulso del Día</h3>
-              <span class="glass-pill">Resumen</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="pulse" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="pulse" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
+            <h3 class="zd-section-label">Tu día</h3>
+            <span id="pulse-next-event" class="zd-muted" style="max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Agenda activa</span>
           </div>
 
-          <div class="pulse-stats-grid">
-            <button type="button" class="pulse-tile" data-jump-module="finance-module">
-              <span class="muted-text">Patrimonio Neto</span>
-              <strong id="pulse-networth">HNL 0.00</strong>
-            </button>
-            <button type="button" class="pulse-tile" data-focus-id="todo-input">
-              <span class="muted-text">Tareas Pendientes</span>
-              <strong id="pulse-todos">0 activas</strong>
-            </button>
-            <button type="button" class="pulse-tile" data-jump-module="life-module">
-              <span class="muted-text">Próximo Evento</span>
-              <strong id="pulse-next-event" style="max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Sin pendientes próximos</strong>
-            </button>
-          </div>
-        </article>
-
-        <!-- WIDGET 2: CLIMA LOCAL -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="weather" data-widget-title="Clima Local" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Clima Local</h3>
-              <span id="weather-city-label" class="glass-pill">San Pedro Sula, HN</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" id="refresh-weather-btn" class="icon-btn hover-glass" title="Actualizar clima" aria-label="Actualizar clima"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
-              <button type="button" id="toggle-city-search-btn" class="icon-btn hover-glass" title="Cambiar ciudad" aria-label="Cambiar ciudad"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="weather" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="weather" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <div id="city-search-box" class="nested-glass-card hidden">
-            <div class="inline-form">
-              <input type="text" id="city-search-input" placeholder="Buscar ciudad..." />
-              <button type="button" id="city-search-btn" class="glass-btn primary">Buscar</button>
-            </div>
-            <div id="city-results-list" class="city-pills-row"></div>
-          </div>
-
-          <div class="weather-main">
-            <span id="weather-icon" class="weather-emoji">⛅</span>
+          <div class="zd-row">
             <div>
-              <div id="weather-temp" class="big-metric">--°C</div>
-              <div id="weather-desc" style="font-weight: 600;">Cargando clima...</div>
-              <div id="weather-wind" class="muted-text">Viento: -- km/h</div>
+              <div style="font-weight:600;">Reunión de equipo</div>
+              <div class="zd-muted">Google Calendar · 10:30</div>
+            </div>
+            <span class="zd-pill">En 2 h</span>
+          </div>
+
+          <div class="zd-row">
+            <div>
+              <div style="font-weight:600;">Pago de internet · L 650</div>
+              <div class="zd-muted">Planificado · vence mañana</div>
+            </div>
+            <span class="zd-pill zd-pill-warning">Por vencer</span>
+          </div>
+
+          <div class="zd-row">
+            <div>
+              <div style="font-weight:600;">Responder propuesta</div>
+              <div class="zd-muted">Outlook · sin leer</div>
+            </div>
+            <span class="zd-pill">Correo</span>
+          </div>
+        </article>
+
+        <!-- 2. CLIMA (Span 3) -->
+        <article class="glass-card widget-card zen-widget zd-span-3" draggable="true" data-widget-id="weather" data-widget-title="Clima" data-default-size="1x1">
+          <div class="widget-header">
+            <h3 class="zd-section-label">Clima</h3>
+            <button type="button" id="refresh-weather-btn" class="icon-btn" title="Actualizar clima" style="padding:2px 6px;">↻</button>
+          </div>
+
+          <div id="zd-weather-temp" style="font: 600 44px var(--zd-font-display); line-height:1;">31°</div>
+          <div>
+            <div id="zd-weather-desc">Parcialmente nublado</div>
+            <div id="weather-city-label" class="zd-muted">San Pedro Sula, HN</div>
+          </div>
+          <div class="zd-muted" style="margin-top:auto;">Sáb 32° · Dom 30° · Lun 29°</div>
+
+          <!-- Elementos ocultos compatibles con el motor de clima de app.js -->
+          <div class="hidden">
+            <span id="weather-icon">⛅</span>
+            <span id="weather-temp">31°C</span>
+            <span id="weather-desc">Parcialmente nublado</span>
+            <span id="weather-wind"></span>
+            <button type="button" id="toggle-city-search-btn"></button>
+            <div id="city-search-box"><input id="city-search-input" /><button id="city-search-btn"></button><div id="city-results-list"></div></div>
+          </div>
+        </article>
+
+        <!-- 3. DIVISAS (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="currency" data-widget-title="Divisas" data-default-size="1x1">
+          <h3 class="zd-section-label">Divisas</h3>
+          <div class="zd-row"><span>1 USD</span><strong id="zd-rate-usd">L 26.40</strong></div>
+          <div class="zd-row"><span>1 EUR</span><strong id="zd-rate-eur">L 28.10</strong></div>
+          <div class="zd-row"><span>1 MXN</span><strong id="zd-rate-mxn">L 1.45</strong></div>
+          <div id="zd-rates-updated" class="zd-muted" style="margin-top:auto;">Actualizado a las 12:00</div>
+
+          <!-- Controles ocultos compatibles con el conversor de app.js -->
+          <div class="hidden">
+            <span id="currency-from-code">USD</span>
+            <span id="rate-label"></span>
+            <strong id="exchange-rate-value">26.4000 HNL</strong>
+            <select id="currency-from"></select>
+            <button type="button" id="swap-currency-btn"></button>
+            <select id="currency-to"></select>
+            <input type="number" id="currency-amount-input" value="1" />
+            <div id="currency-output"></div>
+          </div>
+        </article>
+
+        <!-- 4. PATRIMONIO NETO (Span 5) -->
+        <article class="glass-card widget-card zen-widget zd-span-5" draggable="true" data-widget-id="networth-overview" data-widget-title="Patrimonio neto" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Patrimonio neto</h3>
+            <span class="zd-pill zd-pill-success">+3.2 % este mes</span>
+          </div>
+
+          <div id="zd-networth-val" style="font: 600 34px var(--zd-font-display);">L 84,250</div>
+
+          <svg viewBox="0 0 300 70" preserveAspectRatio="none" style="width:100%; height:70px;" role="img" aria-label="Tendencia de seis meses: el patrimonio sube">
+            <polygon points="0,70 0,52 50,46 100,50 150,34 200,38 250,22 300,14 300,70" style="fill: var(--zd-accent); fill-opacity: 0.12;"></polygon>
+            <polyline points="0,52 50,46 100,50 150,34 200,38 250,22 300,14" fill="none" stroke="var(--zd-accent)" stroke-width="2.5"></polyline>
+          </svg>
+
+          <div class="zd-row zd-muted">
+            <span id="zd-net-income">Ingresos L 21,000</span>
+            <span id="zd-net-expense">Gastos L 14,300</span>
+            <span id="zd-net-savings">Ahorro L 6,700</span>
+          </div>
+          <span id="pulse-networth" class="hidden">HNL 0.00</span>
+        </article>
+
+        <!-- 5. MI QUINCENA (Span 3) -->
+        <article class="glass-card widget-card zen-widget zd-span-3" draggable="true" data-widget-id="quincena" data-widget-title="Mi quincena" data-default-size="1x1">
+          <h3 class="zd-section-label">Mi quincena</h3>
+          <div id="zd-quincena-val" style="font: 600 30px var(--zd-font-display);">L 12,480</div>
+          <div id="zd-quincena-sub" class="zd-muted">Estimado al 15 de dic, tras 3 pagos planificados</div>
+
+          <div class="prob-bar-bg" style="margin-top:auto;">
+            <div id="zd-quincena-bar" class="prob-bar-fill" style="width:62%;"></div>
+          </div>
+
+          <div class="zd-row zd-muted">
+            <span id="zd-quincena-days">Faltan 11 días</span>
+            <span id="zd-quincena-pct">62 % disponible</span>
+          </div>
+        </article>
+
+        <!-- 6. PARLEYS · HOY (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="parleys-today" data-widget-title="Parleys · hoy" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Parleys · hoy</h3>
+            <span class="zd-muted" style="font-size:11px;">Actualizado hace 2 h</span>
+          </div>
+
+          <div class="zd-row">
+            <div>
+              <div style="font-weight:600;">Arsenal – Chelsea</div>
+              <div class="zd-muted">Premier League · local gana</div>
+            </div>
+            <div style="text-align:right;">
+              <strong>2.10</strong>
+              <div><span class="zd-pill zd-pill-success">Mercado</span></div>
+            </div>
+          </div>
+
+          <div class="zd-row">
+            <div>
+              <div style="font-weight:600;">Inter – Milan</div>
+              <div class="zd-muted">Serie A · local o empate</div>
+            </div>
+            <div style="text-align:right;">
+              <strong>1.32</strong>
+              <div><span class="zd-pill zd-pill-warning">Estimada</span></div>
+            </div>
+          </div>
+
+          <div class="zd-muted" style="font-size:11px; margin-top:auto;">Estimada: calculada por Zen Deck, no es cuota de casa.</div>
+        </article>
+
+        <!-- 7. BANDEJA UNIFICADA (Span 7) -->
+        <article class="glass-card widget-card zen-widget zd-span-7" draggable="true" data-widget-id="unified-inbox" data-widget-title="Bandeja unificada" data-default-size="2x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Bandeja unificada</h3>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="zd-pill active" data-zd-mail-filter="ALL" style="cursor:pointer;">Todos</button>
+              <button type="button" class="zd-pill zd-pill-outline" data-zd-mail-filter="gmail" style="cursor:pointer;">Gmail</button>
+              <button type="button" class="zd-pill zd-pill-outline" data-zd-mail-filter="outlook" style="cursor:pointer;">Outlook</button>
+            </div>
+          </div>
+
+          <div id="zd-unified-inbox-list" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="zd-row zd-inbox-item" data-source="gmail">
+              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
+                <div class="zd-avatar-circle">C</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:600;">Claro Honduras</div>
+                  <div class="zd-muted">Tu factura de diciembre ya está disponible</div>
+                </div>
+              </div>
+              <span class="zd-pill zd-pill-warning">Cobro detectado · L 890</span>
+            </div>
+
+            <div class="zd-row zd-inbox-item" data-source="outlook">
+              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
+                <div class="zd-avatar-circle">M</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:600;">Marta López</div>
+                  <div class="zd-muted">Propuesta del proyecto, versión final</div>
+                </div>
+              </div>
+              <span class="zd-muted">11:42</span>
+            </div>
+
+            <div class="zd-row zd-inbox-item" data-source="gmail">
+              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
+                <div class="zd-avatar-circle">G</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:600;">GitHub</div>
+                  <div class="zd-muted">Actions: Actualizar Parleys Diarios completado</div>
+                </div>
+              </div>
+              <span class="zd-muted">06:03</span>
             </div>
           </div>
         </article>
 
-        <!-- WIDGET 3: DIVISAS EN VIVO -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="currency" data-widget-title="Divisas en Vivo" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Divisas en Vivo</h3>
-              <span id="currency-from-code" class="glass-pill">USD</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="currency" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="currency" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <div class="currency-rate-box">
-            <span id="rate-label" class="muted-text">1 USD equivale a</span>
-            <strong id="exchange-rate-value">25.1500 HNL</strong>
-          </div>
-
-          <div class="currency-selectors">
-            <select id="currency-from" aria-label="Moneda origen"></select>
-            <button type="button" id="swap-currency-btn" class="icon-btn hover-glass" title="Invertir monedas" aria-label="Invertir monedas">
-              <svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-            </button>
-            <select id="currency-to" aria-label="Moneda destino"></select>
-          </div>
-
-          <div class="input-group">
-            <input type="number" id="currency-amount-input" value="1" min="0" step="any" placeholder="Monto a convertir" />
-          </div>
-
-          <div id="currency-output" class="currency-result-banner">HNL 25.15</div>
-        </article>
-
-        <!-- WIDGET 4: ENFOQUE POMODORO -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="pomodoro" data-widget-title="Enfoque Pomodoro" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Enfoque Pomodoro</h3>
-              <span id="pomo-sessions-pill" class="glass-pill">0 sesiones</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" id="open-focus-mode-btn" class="glass-btn" style="padding: 0.22rem 0.55rem; font-size: 0.74rem;" title="Abrir Modo Enfoque inmersivo">Enfoque</button>
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="pomodoro" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="pomodoro" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <div id="pomo-mode-tabs" class="seg-control">
-            <button type="button" class="seg-btn active" data-pomo-mins="25">25m Foco</button>
-            <button type="button" class="seg-btn" data-pomo-mins="5">5m Pausa</button>
-            <button type="button" class="seg-btn" data-pomo-mins="15">15m Largo</button>
-          </div>
-
-          <div id="pomo-display" class="big-metric" style="text-align: center; margin: auto 0;">25:00</div>
-
-          <div class="prob-bar-bg">
-            <div id="pomo-progress-bar" class="prob-bar-fill" style="width: 100%;"></div>
-          </div>
-
-          <div class="inline-form" style="justify-content: center;">
-            <button type="button" id="pomo-toggle-btn" class="glass-btn primary">Iniciar</button>
-            <button type="button" id="pomo-reset-btn" class="glass-btn">Reiniciar</button>
-          </div>
-        </article>
-
-        <!-- WIDGET 5: HÁBITOS HOY -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="habits" data-widget-title="Hábitos Hoy" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Hábitos Hoy</h3>
-              <span id="habits-counter" class="glass-pill">0/3</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="habits" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="habits" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <div class="prob-bar-bg">
-            <div id="habits-progress-bar" class="prob-bar-fill income-fill" style="width: 0%;"></div>
-          </div>
-
-          <ul id="habits-list" class="glass-list"></ul>
-
-          <form id="habit-form" class="inline-form" style="margin-top: auto;">
-            <input type="text" id="habit-input" placeholder="Nuevo hábito diario..." required />
-            <button type="submit" class="glass-btn primary">+</button>
-          </form>
-        </article>
-
-        <!-- WIDGET 6: NOTAS RÁPIDAS -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="scratchpad" data-widget-title="Notas Rápidas" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Notas Rápidas</h3>
-              <span id="scratchpad-status" class="glass-pill">Guardado</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" id="copy-scratchpad-btn" class="icon-btn hover-glass" title="Copiar todo" aria-label="Copiar todo"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-              <button type="button" id="clear-scratchpad-btn" class="icon-btn hover-glass" title="Limpiar" aria-label="Limpiar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="scratchpad" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="scratchpad" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <textarea id="quick-scratchpad-input" rows="6" style="flex: 1; resize: none;" placeholder="Anota ideas rápidas, comandos o recordatorios temporales..."></textarea>
-        </article>
-
-        <!-- WIDGET 7: ACCESOS RÁPIDOS -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="links" data-widget-title="Accesos Rápidos" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Accesos Rápidos</h3>
-              <span id="links-counter" class="glass-pill">0 links</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="links" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="links" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
-          </div>
-
-          <div id="links-grid" class="links-grid"></div>
-
-          <form id="link-form" class="glass-form" style="margin-top: auto;">
-            <div class="inline-form">
-              <input type="text" id="link-title" placeholder="Nombre" style="max-width: 36%;" />
-              <input type="text" id="link-url" placeholder="https://..." required />
-              <button type="submit" class="glass-btn primary">+</button>
-            </div>
-          </form>
-        </article>
-
-        <!-- WIDGET 8: TAREAS PENDIENTES -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="todos" data-widget-title="Tareas Pendientes" data-default-size="1x1">
-          <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Tareas Pendientes</h3>
-              <span id="todo-counter" class="glass-pill">0 pendientes</span>
-            </div>
-            <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="todos" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="todos" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-            </div>
+        <!-- 8. TAREAS (Span 5) -->
+        <article class="glass-card widget-card zen-widget zd-span-5" draggable="true" data-widget-id="todos" data-widget-title="Tareas" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Tareas</h3>
+            <span id="todo-counter" class="zd-muted">0 pendientes</span>
           </div>
 
           <form id="todo-form" class="inline-form">
@@ -394,22 +409,76 @@
           </form>
 
           <ul id="todo-list" class="glass-list"></ul>
+          <span id="pulse-todos" class="hidden">0 activas</span>
+
+          <button type="button" id="zd-dashboard-add-task-btn" class="zd-btn-dashed">Añadir tarea</button>
         </article>
 
-        <!-- WIDGET 9: RECORDATORIOS -->
-        <article class="glass-card widget-card hover-glass zen-widget" draggable="true" data-widget-id="reminders" data-widget-title="Recordatorios" data-default-size="1x1">
+        <!-- WIDGETS COMPLEMENTARIOS (Pomodoro, Hábitos, Notas, Links, Recordatorios) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="pomodoro" data-widget-title="Enfoque Pomodoro" data-default-size="1x1">
           <div class="widget-header">
-            <div class="header-title-group">
-              <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
-              <h3>Recordatorios</h3>
-              <span class="glass-pill">Alertas</span>
-            </div>
+            <h3 class="zd-section-label">Enfoque Pomodoro</h3>
             <div class="header-controls">
-              <button type="button" class="icon-btn resize-btn hover-glass" data-resize="reminders" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="reminders" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              <span id="pomo-sessions-pill" class="zd-pill">0 sesiones</span>
+              <button type="button" id="open-focus-mode-btn" class="glass-btn" style="padding:3px 9px; font-size:11px;">Enfoque</button>
             </div>
           </div>
+          <div id="pomo-mode-tabs" class="seg-control">
+            <button type="button" class="seg-btn active" data-pomo-mins="25">25m Foco</button>
+            <button type="button" class="seg-btn" data-pomo-mins="5">5m Pausa</button>
+            <button type="button" class="seg-btn" data-pomo-mins="15">15m Largo</button>
+          </div>
+          <div id="pomo-display" class="big-metric" style="text-align:center; margin:auto 0;">25:00</div>
+          <div class="prob-bar-bg"><div id="pomo-progress-bar" class="prob-bar-fill" style="width:100%;"></div></div>
+          <div class="inline-form" style="justify-content:center;">
+            <button type="button" id="pomo-toggle-btn" class="glass-btn primary">Iniciar</button>
+            <button type="button" id="pomo-reset-btn" class="glass-btn">Reiniciar</button>
+          </div>
+        </article>
 
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="habits" data-widget-title="Hábitos Hoy" data-default-size="1x1">
+          <div class="widget-header">
+            <h3 class="zd-section-label">Hábitos Hoy</h3>
+            <span id="habits-counter" class="zd-pill">0/3</span>
+          </div>
+          <div class="prob-bar-bg"><div id="habits-progress-bar" class="prob-bar-fill income-fill" style="width:0%;"></div></div>
+          <ul id="habits-list" class="glass-list"></ul>
+          <form id="habit-form" class="inline-form" style="margin-top:auto;">
+            <input type="text" id="habit-input" placeholder="Nuevo hábito diario..." required />
+            <button type="submit" class="glass-btn primary">+</button>
+          </form>
+        </article>
+
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="scratchpad" data-widget-title="Notas Rápidas" data-default-size="1x1">
+          <div class="widget-header">
+            <h3 class="zd-section-label">Notas Rápidas</h3>
+            <div class="header-controls">
+              <span id="scratchpad-status" class="zd-pill">Guardado</span>
+              <button type="button" id="copy-scratchpad-btn" class="icon-btn" title="Copiar">⧉</button>
+              <button type="button" id="clear-scratchpad-btn" class="icon-btn" title="Limpiar">✕</button>
+            </div>
+          </div>
+          <textarea id="quick-scratchpad-input" rows="5" style="flex:1; resize:none;" placeholder="Anota ideas rápidas, comandos o recordatorios..."></textarea>
+        </article>
+
+        <article class="glass-card widget-card zen-widget zd-span-6" draggable="true" data-widget-id="links" data-widget-title="Accesos Rápidos" data-default-size="1x1">
+          <div class="widget-header">
+            <h3 class="zd-section-label">Accesos Rápidos</h3>
+            <span id="links-counter" class="zd-pill">0 links</span>
+          </div>
+          <div id="links-grid" class="links-grid"></div>
+          <form id="link-form" class="inline-form" style="margin-top:auto;">
+            <input type="text" id="link-title" placeholder="Nombre" style="max-width:36%;" />
+            <input type="text" id="link-url" placeholder="https://..." required />
+            <button type="submit" class="glass-btn primary">+</button>
+          </form>
+        </article>
+
+        <article class="glass-card widget-card zen-widget zd-span-6" draggable="true" data-widget-id="reminders" data-widget-title="Recordatorios" data-default-size="1x1">
+          <div class="widget-header">
+            <h3 class="zd-section-label">Recordatorios</h3>
+            <span class="zd-pill">Alertas</span>
+          </div>
           <form id="reminder-form" class="glass-form">
             <input type="text" id="reminder-title" placeholder="Título del recordatorio..." required />
             <div class="inline-form">
@@ -417,7 +486,6 @@
               <button type="submit" class="glass-btn primary">Guardar</button>
             </div>
           </form>
-
           <ul id="reminder-list" class="glass-list"></ul>
         </article>
 
@@ -431,8 +499,8 @@
       <div class="glass-card module-banner-card">
         <div class="banner-top-row">
           <div>
-            <h2>Comunicaciones &amp; Agenda</h2>
-            <p class="muted-text">Bandeja ejecutiva y calendario corporativo sincronizado: Google Workspace, Microsoft 365 y Calendario externo</p>
+            <h2>Panel de Vida</h2>
+            <p class="muted-text">Bandeja unificada y calendario sincronizado: Gmail, Outlook y Apple .ics</p>
           </div>
 
           <div class="pill-group">
@@ -549,8 +617,8 @@
       <div class="glass-card module-banner-card">
         <div class="banner-top-row">
           <div>
-            <h2>Tesorería &amp; Control</h2>
-            <p class="muted-text">Liquidez consolidada, flujo de caja, centros de costo y obligaciones programadas multimoneda</p>
+            <h2>Asesor Financiero</h2>
+            <p class="muted-text">Patrimonio neto, flujo de efectivo, mi quincena, centros de costo y pagos planificados</p>
           </div>
 
           <div class="finance-toolbar">
@@ -871,8 +939,8 @@
     <section id="parleys-module" class="module-stack hidden">
       <div class="glass-card parleys-header-card">
         <div class="banner-top-row">
-          <div>
-            <h2>Modelado Probabilístico &amp; Cuotas</h2>
+         <div>
+            <h2>Parleys</h2>
             <p id="parleys-last-update" class="muted-text">Actualizado: --</p>
           </div>
           <button type="button" id="refresh-parleys-btn" class="glass-btn">
@@ -953,6 +1021,15 @@
          MÓDULO 5: GAMING & CO-OP HUB
          ========================================== -->
     <section id="gaming-module" class="module-stack hidden">
+      <div class="glass-card module-banner-card">
+        <div class="banner-top-row">
+          <div>
+            <h2>Gaming Hub</h2>
+            <p class="muted-text">Biblioteca co-op, ruleta de sesión, temporizador, parámetros y sala en vivo para el grupo</p>
+          </div>
+          <span class="zd-pill zd-pill-success">Discord Ready</span>
+        </div>
+      </div>
       <div class="bento-grid module-dropzone">
 
         <!-- WIDGET G1: BIBLIOTECA & BACKLOG -->
@@ -1153,6 +1230,15 @@
          MÓDULO 6: BITÁCORA TÉCNICA & SNIPPETS
          ========================================== -->
     <section id="snippets-module" class="module-stack hidden">
+      <div class="glass-card module-banner-card">
+        <div class="banner-top-row">
+          <div>
+            <h2>Bitácora</h2>
+            <p class="muted-text">Plantillas rápidas, comandos técnicos y monitor de salud de servicios</p>
+          </div>
+          <span class="zd-pill">Ctrl + K</span>
+        </div>
+      </div>
       <div class="bento-grid module-dropzone">
 
         <!-- WIDGET S1: NUEVO SNIPPET / COMANDO -->
@@ -1252,7 +1338,8 @@
         </article>
       </div>
     </section>
-  </div>
+  </div><!-- /.zd-main -->
+  </main><!-- /.zd-main -->
 
   <!-- ==========================================
        MODAL 1: CREAR WIDGET PERSONALIZADO
@@ -1659,7 +1746,34 @@
   </div>
 
   <!-- BARRA DE NAVEGACIÓN INFERIOR PARA CELULAR -->
-  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navegación móvil"></nav>
+  <!-- BOTÓN FLOTANTE MÓVIL (CAPTURA RÁPIDA DEL MOCKUP) -->
+  <button type="button" id="zd-mobile-fab-btn" class="zd-mobile-fab" aria-label="Captura rápida">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR MÓVIL (5 PESTAÑAS DEL MOCKUP) -->
+  <nav id="mobile-bottom-nav" class="zd-mobile-bottom-nav" aria-label="Módulos">
+    <button type="button" class="zd-mob-tab active" data-mob-target="dashboard-module">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path></svg>
+      <span>Inicio</span>
+    </button>
+    <button type="button" class="zd-mob-tab" data-mob-target="life-module">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>
+      <span>Vida</span>
+    </button>
+    <button type="button" class="zd-mob-tab" data-mob-target="finance-module">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12"></path><circle cx="16.5" cy="13.5" r="1.2"></circle></svg>
+      <span>Finanzas</span>
+    </button>
+    <button type="button" class="zd-mob-tab" data-mob-target="parleys-module">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>
+      <span>Parleys</span>
+    </button>
+    <button type="button" class="zd-mob-tab" data-mob-target="MORE">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="19" cy="12" r="1.4"></circle></svg>
+      <span>Más</span>
+    </button>
+  </nav>
 
   <!-- MENÚ RÁPIDO DE OPCIONES EN CELULAR -->
   <div id="mobile-more-sheet" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Opciones rápidas">
@@ -1669,6 +1783,8 @@
         <button type="button" class="icon-btn" onclick="document.getElementById('mobile-more-sheet').classList.add('hidden')">✕</button>
       </div>
       <div class="mobile-sheet-grid">
+        <button type="button" class="glass-btn" onclick="document.querySelector('.zd-sidebar-nav .nav-pill[data-target=\'gaming-module\']')?.click(); document.getElementById('mobile-more-sheet').classList.add('hidden');">Gaming Hub</button>
+        <button type="button" class="glass-btn" onclick="document.querySelector('.zd-sidebar-nav .nav-pill[data-target=\'snippets-module\']')?.click(); document.getElementById('mobile-more-sheet').classList.add('hidden');">Bitácora</button>
         <button type="button" class="glass-btn" data-mobile-proxy="#toggle-layout-lock-btn">
           <span id="mobile-lock-label">Fijar vista (evitar mover)</span>
         </button>
@@ -1714,5 +1830,6 @@
   <script src="./modules/enterprise-ops.js" defer></script>
   <script src="./modules/ux-assistant.js" defer></script>
   <script src="./zen-enterprise-sync.js" defer></script>
+  <script src="./modules/mockup-ui.js" defer></script>
 </body>
 </html>

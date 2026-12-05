@@ -1,0 +1,747 @@
+/* ==========================================================================
+   ZEN DECK — SISTEMA DE DISEÑO UNIFICADO (MOCKUP PC & MÓVIL)
+   ========================================================================== */
+
+:root {
+  --zd-bg-canvas: #070B14;
+  --zd-bg-surface: #0E1626;
+  --zd-bg-elevated: #16223B;
+  --zd-bg-nav-mobile: #0B1220;
+  --zd-border: #1D2A44;
+  --zd-border-dashed: #2A3B5E;
+
+  --zd-text-primary: #EAF0FF;
+  --zd-text-secondary: #9FB0D0;
+  --zd-text-pill: #B8C6E4;
+
+  --zd-accent: #7C9CFF;
+  --zd-accent-ink: #070B14;
+
+  --zd-success-bg: #0F2A27;
+  --zd-success-text: #5EE3C0;
+  --zd-warning-bg: #2B2111;
+  --zd-warning-text: #FFB257;
+  --zd-danger-bg: #2B131D;
+  --zd-danger-text: #FF7A93;
+
+  --zd-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --zd-font-display: 'Space Grotesk', system-ui, sans-serif;
+  --zd-font-mono: 'JetBrains Mono', monospace;
+
+  /* Compatibilidad con variables previas de styles.css */
+  --bg-base: var(--zd-bg-canvas);
+  --surface-glass: var(--zd-bg-surface);
+  --surface-glass-hover: #121D32;
+  --border-glass: var(--zd-border);
+  --text-primary: var(--zd-text-primary);
+  --text-secondary: var(--zd-text-secondary);
+  --accent: var(--zd-accent);
+  --font-sans: var(--zd-font-sans);
+  --font-mono: var(--zd-font-mono);
+}
+
+/* Base global */
+html, body {
+  margin: 0;
+  background: var(--zd-bg-canvas) !important;
+  background-image: none !important;
+  color: var(--zd-text-primary) !important;
+  font-family: var(--zd-font-sans) !important;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
+  font-family: var(--zd-font-display) !important;
+  letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   SHELL PRINCIPAL PC: SIDEBAR 232px + CONTENIDO FLUIDO
+   ========================================================================== */
+.app-shell.zd-shell {
+  min-height: 100vh;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: 232px minmax(0, 1fr);
+  background: var(--zd-bg-canvas);
+}
+
+.zd-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  border-right: 1px solid var(--zd-border);
+  background: var(--zd-bg-canvas);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+.zd-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 22px;
+}
+
+.zd-brand-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--zd-accent);
+  color: var(--zd-accent-ink);
+  display: grid;
+  place-items: center;
+  font: 600 16px var(--zd-font-display);
+  flex-shrink: 0;
+}
+
+.zd-brand-title {
+  font: 600 17px var(--zd-font-display);
+  color: var(--zd-text-primary);
+  line-height: 1.15;
+}
+
+.zd-brand-sub {
+  font-size: 11px;
+  color: var(--zd-text-secondary);
+}
+
+.zd-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zd-sidebar-nav .nav-pill {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--zd-text-secondary) !important;
+  font: 500 14px var(--zd-font-sans) !important;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.zd-sidebar-nav .nav-pill:hover {
+  background: rgba(22, 34, 59, 0.55) !important;
+  color: var(--zd-text-primary) !important;
+}
+
+.zd-sidebar-nav .nav-pill.active {
+  background: var(--zd-bg-elevated) !important;
+  color: var(--zd-text-primary) !important;
+  box-shadow: none !important;
+}
+
+.zd-sidebar-nav .nav-pill svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.zd-sync-card {
+  margin-top: auto;
+  background: var(--zd-bg-surface);
+  border: 1px solid var(--zd-border);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zd-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--zd-success-text);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   ÁREA PRINCIPAL & TOPBAR EJECUTIVO
+   ========================================================================== */
+.zd-main {
+  padding: 24px 32px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.zd-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.zd-greeting-title {
+  margin: 0;
+  font: 600 26px var(--zd-font-display) !important;
+  color: var(--zd-text-primary);
+  line-height: 1.2;
+}
+
+.zd-greeting-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--zd-text-secondary);
+}
+
+.zd-topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zd-search-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  width: 280px;
+  padding: 0 12px;
+  border: 1px solid var(--zd-border);
+  border-radius: 12px;
+  background: var(--zd-bg-surface);
+  color: var(--zd-text-secondary);
+  font: 400 14px var(--zd-font-sans);
+  cursor: pointer;
+  transition: border-color 0.16s ease;
+}
+
+.zd-search-trigger:hover {
+  border-color: var(--zd-border-dashed);
+  color: var(--zd-text-primary);
+}
+
+.zd-icon-square {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--zd-border) !important;
+  background: var(--zd-bg-surface) !important;
+  color: var(--zd-text-primary) !important;
+  position: relative;
+  cursor: pointer;
+}
+
+.zd-icon-square:hover {
+  background: var(--zd-bg-elevated) !important;
+}
+
+.zd-notif-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--zd-warning-text);
+}
+
+.zd-btn-primary {
+  height: 44px;
+  padding: 0 18px !important;
+  border-radius: 12px !important;
+  border: 0 !important;
+  background: var(--zd-accent) !important;
+  color: var(--zd-accent-ink) !important;
+  font: 600 14px var(--zd-font-sans) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: filter 0.16s ease, transform 0.12s ease;
+}
+
+.zd-btn-primary:hover {
+  filter: brightness(1.07);
+}
+
+/* ==========================================================================
+   TARJETAS, PILLS, ETIQUETAS Y COMPONENTES COMPARTIDOS (TODOS LOS MÓDULOS)
+   ========================================================================== */
+.glass-card,
+.widget-card,
+.module-banner-card,
+.parleys-header-card,
+.slip-card,
+.modal-card,
+.auth-card {
+  background: var(--zd-bg-surface) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 16px !important;
+  padding: 18px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.nested-glass-card,
+.slip-summary-box,
+.roulette-stage,
+.squad-result-box,
+.focus-task-box,
+.focus-ambient-box {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+}
+
+.widget-header h3,
+.zd-section-label {
+  font-family: var(--zd-font-sans) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+  text-transform: uppercase !important;
+  color: var(--zd-text-secondary) !important;
+  margin: 0 !important;
+}
+
+.muted-text, .zd-muted {
+  color: var(--zd-text-secondary) !important;
+  font-size: 12px;
+}
+
+.glass-pill, .zd-pill {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  background: var(--zd-bg-elevated) !important;
+  color: var(--zd-text-pill) !important;
+  border: 1px solid transparent !important;
+  white-space: nowrap;
+}
+
+.zd-pill-success, .badge-market, .prob-val-high {
+  background: var(--zd-success-bg) !important;
+  color: var(--zd-success-text) !important;
+}
+
+.zd-pill-warning, .badge-estimated {
+  background: var(--zd-warning-bg) !important;
+  color: var(--zd-warning-text) !important;
+}
+
+.zd-pill-danger {
+  background: var(--zd-danger-bg) !important;
+  color: var(--zd-danger-text) !important;
+}
+
+.zd-pill-outline {
+  background: var(--zd-bg-surface) !important;
+  color: var(--zd-text-secondary) !important;
+  border: 1px solid var(--zd-border) !important;
+}
+
+/* Botones e Inputs unificados en todos los módulos */
+.glass-btn {
+  border-radius: 12px !important;
+  border: 1px solid var(--zd-border) !important;
+  background: var(--zd-bg-elevated) !important;
+  color: var(--zd-text-primary) !important;
+  font-family: var(--zd-font-sans) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.glass-btn:hover {
+  border-color: var(--zd-border-dashed) !important;
+  background: #1C2B4A !important;
+}
+
+.glass-btn.primary {
+  background: var(--zd-accent) !important;
+  color: var(--zd-accent-ink) !important;
+  border-color: var(--zd-accent) !important;
+  font-weight: 600 !important;
+}
+
+.glass-btn.danger {
+  background: var(--zd-danger-bg) !important;
+  color: var(--zd-danger-text) !important;
+  border-color: rgba(255, 122, 147, 0.25) !important;
+}
+
+.zd-btn-dashed {
+  width: 100%;
+  height: 44px;
+  margin-top: auto;
+  border-radius: 12px;
+  border: 1px dashed var(--zd-border-dashed);
+  background: transparent;
+  color: var(--zd-text-pill);
+  font: 500 14px var(--zd-font-sans);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.zd-btn-dashed:hover {
+  background: rgba(22, 34, 59, 0.45);
+  border-color: var(--zd-accent);
+}
+
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="url"],
+input[type="search"],
+select,
+textarea {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+  color: var(--zd-text-primary) !important;
+  font-family: var(--zd-font-sans) !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--zd-accent) !important;
+  outline: none !important;
+}
+
+/* Segmented controls & filter pills across Life, Finance, Parleys, Gaming, Snippets */
+.seg-control {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+  padding: 3px !important;
+}
+
+.seg-btn {
+  border-radius: 9px !important;
+  color: var(--zd-text-secondary) !important;
+  font-weight: 500 !important;
+}
+
+.seg-btn.active {
+  background: var(--zd-bg-elevated) !important;
+  color: var(--zd-text-primary) !important;
+}
+
+.pill-group .nav-pill {
+  border-radius: 999px !important;
+  padding: 5px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background: var(--zd-bg-surface) !important;
+  border: 1px solid var(--zd-border) !important;
+  color: var(--zd-text-secondary) !important;
+}
+
+.pill-group .nav-pill.active {
+  background: var(--zd-bg-elevated) !important;
+  color: var(--zd-text-primary) !important;
+  border-color: var(--zd-border-dashed) !important;
+}
+
+/* Barras de progreso */
+.prob-bar-bg {
+  height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--zd-bg-elevated) !important;
+  overflow: hidden;
+}
+
+.prob-bar-fill {
+  height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--zd-accent) !important;
+}
+
+.prob-bar-fill.income-fill {
+  background: var(--zd-success-text) !important;
+}
+
+.prob-bar-fill.expense-fill {
+  background: var(--zd-warning-text) !important;
+}
+
+/* ==========================================================================
+   GRID BENTO DE 12 COLUMNAS (MOCKUP PC)
+   ========================================================================== */
+#dashboard-module .bento-grid,
+.zd-bento-12 {
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.zd-span-3 { grid-column: span 3; }
+.zd-span-4 { grid-column: span 4; }
+.zd-span-5 { grid-column: span 5; }
+.zd-span-6 { grid-column: span 6; }
+.zd-span-7 { grid-column: span 7; }
+.zd-span-12 { grid-column: span 12; }
+
+/* Filas y avatares internos del mockup */
+.zd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zd-avatar-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--zd-bg-elevated);
+  color: var(--zd-text-primary);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.zd-todo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.zd-todo-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--zd-accent);
+  cursor: pointer;
+}
+
+.zd-todo-row.done label {
+  color: var(--zd-text-secondary);
+  text-decoration: line-through;
+}
+
+/* Módulos secundarios en Grid de 12 columnas */
+#life-module .bento-grid,
+#finance-module .bento-grid,
+#gaming-module .bento-grid,
+#snippets-module .bento-grid {
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+#life-module [data-widget-id="life-mail"] { grid-column: span 7; }
+#life-module [data-widget-id="life-calendar"] { grid-column: span 5; }
+
+#finance-module [data-widget-id="fin-networth"] { grid-column: span 5; }
+#finance-module [data-widget-id="fin-cashflow"] { grid-column: span 4; }
+#finance-module [data-widget-id="fin-perspective"] { grid-column: span 3; }
+#finance-module [data-widget-id="fin-donut"] { grid-column: span 4; }
+#finance-module [data-widget-id="fin-accounts"] { grid-column: span 4; }
+#finance-module [data-widget-id="fin-register"] { grid-column: span 4; }
+#finance-module [data-widget-id="fin-planned"] { grid-column: span 5; }
+#finance-module [data-widget-id="fin-history"] { grid-column: span 7; }
+
+#gaming-module [data-widget-id="gaming-library"] { grid-column: span 7; }
+#gaming-module [data-widget-id="gaming-roulette"] { grid-column: span 5; }
+#gaming-module [data-widget-id="gaming-timer"] { grid-column: span 4; }
+#gaming-module [data-widget-id="gaming-configs"] { grid-column: span 8; }
+#gaming-module [data-widget-id="gaming-squad"] { grid-column: span 12; }
+
+#snippets-module [data-widget-id="snippets-editor"] { grid-column: span 4; }
+#snippets-module [data-widget-id="snippets-vault"] { grid-column: span 8; }
+#snippets-module [data-widget-id="snippets-sla-monitor"] { grid-column: span 12; }
+
+/* ==========================================================================
+   ADAPTACIÓN MÓVIL (<= 768px — MOCKUP 390x844)
+   ========================================================================== */
+.zd-mobile-fab,
+.zd-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .app-shell.zd-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .zd-sidebar {
+    display: none !important;
+  }
+
+  .zd-main {
+    padding: 20px 16px 96px !important;
+    gap: 12px !important;
+  }
+
+  .zd-topbar {
+    align-items: flex-start;
+  }
+
+  .zd-greeting-title {
+    font-size: 22px !important;
+  }
+
+  .zd-search-trigger,
+  .zd-desktop-only {
+    display: none !important;
+  }
+
+  #dashboard-module .bento-grid,
+  #life-module .bento-grid,
+  #finance-module .bento-grid,
+  #gaming-module .bento-grid,
+  #snippets-module .bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  #dashboard-module .zen-widget,
+  #life-module .zen-widget,
+  #finance-module .zen-widget,
+  #gaming-module .zen-widget,
+  #snippets-module .zen-widget {
+    grid-column: span 2 !important;
+    padding: 14px !important;
+  }
+
+  /* Fila de 2 columnas en móvil para Clima y Mi quincena como en el mockup */
+  #dashboard-module [data-widget-id="weather"],
+  #dashboard-module [data-widget-id="quincena"] {
+    grid-column: span 1 !important;
+  }
+
+  /* Botón flotante + (Captura rápida) */
+  .zd-mobile-fab {
+    position: fixed;
+    right: 16px;
+    bottom: 84px;
+    width: 52px;
+    height: 52px;
+    border-radius: 26px;
+    border: 0;
+    background: var(--zd-accent);
+    color: var(--zd-accent-ink);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 24px rgba(7, 11, 20, 0.55);
+    z-index: 45;
+    cursor: pointer;
+  }
+
+  /* Barra inferior fija de 5 pestañas */
+  .zd-mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 68px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--zd-bg-nav-mobile);
+    border-top: 1px solid var(--zd-border);
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr);
+    z-index: 50;
+  }
+
+  .zd-mob-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--zd-text-secondary);
+    font: 500 11px var(--zd-font-sans);
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  .zd-mob-tab.active {
+    color: var(--zd-accent);
+  }
+}
+/* ==========================================================================
+   PASO 3: PULIDO FINAL DEL DASHBOARD Y MÓDULOS SECUNDARIOS
+   ========================================================================== */
+#dashboard-module [data-widget-id="pomodoro"],
+#dashboard-module [data-widget-id="habits"],
+#dashboard-module [data-widget-id="notes"],
+#dashboard-module [data-widget-id="links"],
+#dashboard-module [data-widget-id="reminders"] {
+  display: none !important;
+}
+
+.zd-inbox-item {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.zd-inbox-item:hover {
+  background: rgba(22, 34, 59, 0.55);
+}
+
+/* Módulos secundarios (Parleys, Finanzas, Vida, Gaming, Bitácora) */
+.match-card,
+.auto-parley-card {
+  background: var(--zd-bg-surface) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+.odd-chip {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+  color: var(--zd-text-primary) !important;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.odd-chip:hover {
+  border-color: var(--zd-border-dashed) !important;
+  background: var(--zd-bg-elevated) !important;
+}
+
+.odd-chip.selected {
+  background: var(--zd-bg-elevated) !important;
+  border-color: var(--zd-accent) !important;
+  color: var(--zd-text-primary) !important;
+}
+
+.glass-list li {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+}
