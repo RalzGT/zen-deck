@@ -1,16 +1,47 @@
 /* ==========================================================================
-   ZEN DECK — ADAPTADOR UI & MOTOR DE DATOS REALES (PASO 3)
-   Conecta state (Finanzas, Agenda, Correo en state.mails, Clima 3d y Parleys).
+   ZEN DECK — ADAPTADOR UI, DATOS REALES Y EFECTOS VISUALES
    ========================================================================== */
 (function initZenMockupUI() {
   let activeDashboardMailFilter = 'ALL';
   let cachedParleysData = null;
   let lastForecastKey = '';
+  const animatedNumbers = new Map();
 
   const fmtLempira = (num) => {
     const val = Number(num) || 0;
     return 'L ' + val.toLocaleString('es-HN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
   };
+
+  function animateLempiraValue(el, targetValue) {
+    if (!el) return;
+    const nextVal = Math.round(Number(targetValue) || 0);
+    const prevVal = animatedNumbers.get(el.id);
+
+    if (prevVal === nextVal) {
+      el.textContent = fmtLempira(nextVal);
+      return;
+    }
+
+    const startVal = typeof prevVal === 'number' ? prevVal : Math.round(nextVal * 0.72);
+    animatedNumbers.set(el.id, nextVal);
+
+    if (el._zdCountRaf) cancelAnimationFrame(el._zdCountRaf);
+    const duration = 520;
+    const startTime = performance.now();
+
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const current = Math.round(startVal + (nextVal - startVal) * ease);
+      el.textContent = fmtLempira(current);
+      if (t < 1) {
+        el._zdCountRaf = requestAnimationFrame(step);
+      } else {
+        el.textContent = fmtLempira(nextVal);
+      }
+    }
+    el._zdCountRaf = requestAnimationFrame(step);
+  }
 
   const esc = (str = '') =>
     String(str)
@@ -61,9 +92,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     1. PATRIMONIO NETO REAL + FLUJO DEL MES + GRÁFICO SVG
-     ------------------------------------------------------------------------ */
   function syncNetworthCard() {
     if (typeof state === 'undefined' || !Array.isArray(state.accounts)) return;
 
@@ -94,7 +122,7 @@
     const elSav = document.getElementById('zd-net-savings');
     const badgeEl = document.querySelector('[data-widget-id="networth-overview"] .zd-pill');
 
-    if (targetNet) targetNet.textContent = fmtLempira(totalHNL);
+    if (targetNet) animateLempiraValue(targetNet, totalHNL);
     if (elInc) elInc.textContent = `Ingresos ${fmtLempira(monthIncome)}`;
     if (elExp) elExp.textContent = `Gastos ${fmtLempira(monthExpense)}`;
     if (elSav) elSav.textContent = `Ahorro ${fmtLempira(monthSavings)}`;
@@ -131,9 +159,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     2. MI QUINCENA REAL (LIQUIDEZ - PAGOS PLANIFICADOS ANTES DEL CORTE)
-     ------------------------------------------------------------------------ */
   function syncQuincenaCard() {
     if (typeof state === 'undefined' || !Array.isArray(state.accounts)) return;
 
@@ -174,7 +199,7 @@
     const daysEl = document.getElementById('zd-quincena-days');
     const pctEl = document.getElementById('zd-quincena-pct');
 
-    if (valEl) valEl.textContent = fmtLempira(disponibleQuincena);
+    if (valEl) animateLempiraValue(valEl, disponibleQuincena);
     if (subEl) {
       subEl.textContent = dueBillsCount > 0
         ? `Estimado al ${targetDay} de ${monthShort}, tras ${dueBillsCount} pago${dueBillsCount === 1 ? '' : 's'} planificado${dueBillsCount === 1 ? '' : 's'}`
@@ -185,9 +210,6 @@
     if (pctEl) pctEl.textContent = `${pctTimeLeft} % del periodo`;
   }
 
-  /* ------------------------------------------------------------------------
-     3. TU DÍA (EVENTOS + PAGOS POR VENCER + CORREOS EN STATE.MAILS)
-     ------------------------------------------------------------------------ */
   function syncTuDiaCard() {
     const card = document.querySelector('[data-widget-id="pulse"]');
     if (!card || typeof state === 'undefined') return;
@@ -254,9 +276,6 @@
     card.innerHTML = headerHTML + rowsHTML;
   }
 
-  /* ------------------------------------------------------------------------
-     4. BANDEJA UNIFICADA REAL (STATE.MAILS + DETECCIÓN DE FACTURAS + MODAL)
-     ------------------------------------------------------------------------ */
   function syncUnifiedInboxCard() {
     const listEl = document.getElementById('zd-unified-inbox-list');
     if (!listEl || typeof state === 'undefined' || !Array.isArray(state.mails) || !state.mails.length) {
@@ -290,9 +309,6 @@
     }).join('');
   }
 
-  /* ------------------------------------------------------------------------
-     5. PARLEYS · HOY (DESDE STATE O DATA/PARLEYS.JSON)
-     ------------------------------------------------------------------------ */
   async function syncParleysTodayCard() {
     const card = document.querySelector('[data-widget-id="parleys-today"]');
     if (!card) return;
@@ -406,6 +422,17 @@
     } catch (_) {}
   }
 
+  function bindCardSpotlight() {
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const card = e.target.closest('.zen-widget');
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
+      card.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+    }, { passive: true });
+  }
+
   function bindNavigationAndActions() {
     document.getElementById('zd-search-trigger-btn')?.addEventListener('click', () => {
       document.getElementById('open-cmd-palette-btn')?.click();
@@ -508,6 +535,7 @@
   window.syncZenMockupDashboard = runAllSyncs;
 
   window.addEventListener('DOMContentLoaded', () => {
+    bindCardSpotlight();
     bindNavigationAndActions();
     hookLiveRenderers();
     runAllSyncs();

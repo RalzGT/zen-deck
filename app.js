@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    ZEN DECK - BY RALZ | NÚCLEO DE APLICACIÓN (app.js)
    ========================================================================== */
 
@@ -1055,12 +1055,23 @@ function initDragAndDrop() {
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
-        padding: 0.4rem;
-        margin: -0.4rem;
+        padding: 0.35rem 0.45rem;
+        margin: -0.25rem;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         cursor: grab;
+        border-radius: 8px;
+        color: var(--zd-text-secondary, #9FB0D0);
+        opacity: 0.55;
+        transition: opacity 0.18s ease, background 0.18s ease, color 0.18s ease;
+      }
+      .zen-widget:hover .drag-handle {
+        opacity: 1;
+      }
+      .drag-handle:hover {
+        background: rgba(124, 156, 255, 0.14);
+        color: var(--zd-accent, #7C9CFF);
       }
       .drag-handle:active {
         cursor: grabbing;
@@ -1069,37 +1080,126 @@ function initDragAndDrop() {
         position: fixed;
         z-index: 9999;
         pointer-events: none;
-        opacity: 0.92;
-        transform: scale(1.02);
-        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
-        border: 1px solid var(--accent, #38bdf8);
+        opacity: 0.94;
+        transform: scale(1.025) rotate(0.6deg);
+        box-shadow: 0 24px 54px rgba(3, 7, 18, 0.72), 0 0 0 1.5px var(--zd-accent, #7C9CFF) !important;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      .zen-widget.zd-flip-animating {
+        transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        will-change: transform;
       }
     `;
     document.head.appendChild(style);
   }
 
-  function moveWidgetInGrid(zone, dragged, target) {
+  // Inyecta grip discreto en tarjetas que no tengan .drag-handle explícito
+  function ensureWidgetDragHandles() {
+    document.querySelectorAll('.zen-widget').forEach((w) => {
+      const header = w.querySelector('.widget-header, :scope > .zd-row:first-child');
+      if (!header || header.querySelector('.drag-handle')) return;
+      const grip = document.createElement('span');
+      grip.className = 'drag-handle zd-auto-grip';
+      grip.title = 'Arrastrar para reordenar';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+      header.insertBefore(grip, header.firstChild);
+    });
+  }
+  ensureWidgetDragHandles();
+  setTimeout(ensureWidgetDragHandles, 900);
+
+  let lastSwapAt = 0;
+
+  // Movimiento con animación FLIP (First-Last-Invert-Play) y cooldown anti-rebote
+  function moveWidgetInGrid(zone, dragged, target, force = false) {
     if (!zone || !dragged || !target || dragged === target) return false;
     if (dragged.parentElement !== zone || target.parentElement !== zone) return false;
 
-    const children = Array.from(zone.children);
+    const now = performance.now();
+    if (!force && now - lastSwapAt < 240) return false;
+
+    const children = Array.from(zone.children).filter((el) => el.classList.contains('zen-widget'));
     const dragIdx = children.indexOf(dragged);
     const targetIdx = children.indexOf(target);
     if (dragIdx === -1 || targetIdx === -1 || dragIdx === targetIdx) return false;
 
+    // 1. FIRST: capturar posiciones previas
+    const firstRects = new Map();
+    children.forEach((el) => {
+      if (!el.classList.contains('hidden')) {
+        firstRects.set(el, el.getBoundingClientRect());
+      }
+    });
+
+    // 2. LAST: reordenar en el DOM
     if (dragIdx < targetIdx) {
       zone.insertBefore(dragged, target.nextSibling);
     } else {
       zone.insertBefore(dragged, target);
     }
+    lastSwapAt = now;
+
+    // 3. INVERT & 4. PLAY: deslizar suavemente cada tarjeta hacia su nueva celda
+    children.forEach((el) => {
+      if (el === dragged || el.classList.contains('hidden')) return;
+      const first = firstRects.get(el);
+      if (!first) return;
+      const last = el.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+      el.classList.remove('zd-flip-animating');
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      void el.offsetWidth;
+      el.classList.add('zd-flip-animating');
+      el.style.transform = 'translate3d(0, 0, 0)';
+
+      clearTimeout(el._zdFlipTimer);
+      el._zdFlipTimer = setTimeout(() => {
+        el.classList.remove('zd-flip-animating');
+        el.style.transform = '';
+      }, 300);
+    });
+
     return true;
   }
 
   let draggedEl = null;
-  let lastDesktopTarget = null;
+  let dragRaf = null;
+  let autoScrollDesktopRaf = null;
+  let desktopClientY = 0;
+
+  function runDesktopAutoScroll() {
+    if (!draggedEl) return;
+    const edge = 75;
+    const vh = window.innerHeight;
+    if (desktopClientY > 0 && desktopClientY < edge) {
+      window.scrollBy(0, -10);
+    } else if (desktopClientY > vh - edge) {
+      window.scrollBy(0, 10);
+    }
+    autoScrollDesktopRaf = requestAnimationFrame(runDesktopAutoScroll);
+  }
+
+  function clearAllDragStates() {
+    if (dragRaf) cancelAnimationFrame(dragRaf);
+    if (autoScrollDesktopRaf) cancelAnimationFrame(autoScrollDesktopRaf);
+    dragRaf = null;
+    autoScrollDesktopRaf = null;
+    $$('.zen-widget.dragging').forEach((el) => el.classList.remove('dragging'));
+    $$('.zen-widget.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    $$('.module-dropzone.dropzone-active').forEach((el) => el.classList.remove('dropzone-active'));
+    draggedEl = null;
+  }
 
   document.addEventListener('dragstart', (e) => {
     if (document.body.classList.contains('layout-locked')) {
+      e.preventDefault();
+      return;
+    }
+    if (e.target.closest('input, textarea, select, button, a, [contenteditable="true"]')) {
       e.preventDefault();
       return;
     }
@@ -1108,51 +1208,97 @@ function initDragAndDrop() {
       e.preventDefault();
       return;
     }
-    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) {
-      e.preventDefault();
-      return;
-    }
+
     draggedEl = widget;
-    lastDesktopTarget = null;
-    widget.classList.add('dragging');
-    widget.closest('.module-dropzone')?.classList.add('dropzone-active');
-    e.dataTransfer.effectAllowed = 'move';
+    lastSwapAt = 0;
+    desktopClientY = e.clientY || 0;
+
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      try {
+        e.dataTransfer.setData('text/plain', widget.dataset.widgetId || 'zen-widget');
+      } catch (_) {}
+    }
+
+    // Diferir .dragging 1 frame evita que Chromium aborte el drag nativo por pointer-events: none
+    dragRaf = requestAnimationFrame(() => {
+      if (!draggedEl) return;
+      draggedEl.classList.add('dragging');
+      draggedEl.closest('.module-dropzone')?.classList.add('dropzone-active');
+    });
+    autoScrollDesktopRaf = requestAnimationFrame(runDesktopAutoScroll);
   });
 
   document.addEventListener('dragover', (e) => {
     if (document.body.classList.contains('layout-locked') || !draggedEl) return;
-    const zone = e.target.closest('.module-dropzone');
-    if (!zone || draggedEl.parentElement !== zone) return;
-    e.preventDefault();
+    const zone = draggedEl.closest('.module-dropzone');
+    if (!zone) return;
 
-    const target = e.target.closest('.zen-widget');
-    if (target && target !== draggedEl && target !== lastDesktopTarget) {
-      if (moveWidgetInGrid(zone, draggedEl, target)) {
-        lastDesktopTarget = target;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    desktopClientY = e.clientY;
+
+    // Buscar tarjeta destino bajo el cursor con margen interior (evita parpadeos en bordes)
+    const candidates = Array.from(zone.querySelectorAll('.zen-widget:not(.hidden)'));
+    let target = null;
+    for (const card of candidates) {
+      if (card === draggedEl) continue;
+      const r = card.getBoundingClientRect();
+      const padX = Math.min(24, r.width * 0.14);
+      const padY = Math.min(24, r.height * 0.14);
+      if (
+        e.clientX >= r.left + padX &&
+        e.clientX <= r.right - padX &&
+        e.clientY >= r.top + padY &&
+        e.clientY <= r.bottom - padY
+      ) {
+        target = card;
+        break;
       }
-    } else if (!target) {
-      lastDesktopTarget = null;
+    }
+
+    $$('.zen-widget.drag-over').forEach((el) => {
+      if (el !== target) el.classList.remove('drag-over');
+    });
+
+    if (target) {
+      target.classList.add('drag-over');
+      moveWidgetInGrid(zone, draggedEl, target);
     }
   });
 
   document.addEventListener('drop', (e) => {
     if (!draggedEl) return;
-    const zone = e.target.closest('.module-dropzone') || draggedEl.closest('.module-dropzone');
-    if (!zone) return;
+    const zone = draggedEl.closest('.module-dropzone');
     e.preventDefault();
 
-    draggedEl.classList.add('drop-settle');
     const settled = draggedEl;
-    setTimeout(() => settled?.classList.remove('drop-settle'), 420);
-    persistModuleLayout(zone);
+    clearAllDragStates();
+
+    if (settled && zone) {
+      settled.classList.add('drop-settle');
+      setTimeout(() => settled.classList.remove('drop-settle'), 420);
+      persistModuleLayout(zone);
+    }
   });
 
   document.addEventListener('dragend', () => {
-    $$('.zen-widget.dragging').forEach((el) => el.classList.remove('dragging'));
-    $$('.zen-widget.drag-over').forEach((el) => el.classList.remove('drag-over'));
-    $$('.module-dropzone.dropzone-active').forEach((el) => el.classList.remove('dropzone-active'));
-    draggedEl = null;
-    lastDesktopTarget = null;
+    const settled = draggedEl;
+    const zone = settled?.closest('.module-dropzone');
+    clearAllDragStates();
+    if (settled && zone) {
+      settled.classList.add('drop-settle');
+      setTimeout(() => settled.classList.remove('drop-settle'), 420);
+      persistModuleLayout(zone);
+    }
+  });
+
+  // Limpieza de emergencia si se presiona Escape o se pierde el foco
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (draggedEl) clearAllDragStates();
+      if (touchState.active) finishTouchDrag();
+    }
   });
 
   const touchState = {
@@ -1165,13 +1311,13 @@ function initDragAndDrop() {
     offsetX: 0,
     offsetY: 0,
     lastY: 0,
-    lastTarget: null,
-    scrollRaf: null
+    scrollRaf: null,
+    holdTimer: null
   };
 
   function runAutoScroll() {
     if (!touchState.active) return;
-    const edge = 70;
+    const edge = 75;
     const vh = window.innerHeight;
     if (touchState.lastY < edge) {
       window.scrollBy(0, -10);
@@ -1182,6 +1328,7 @@ function initDragAndDrop() {
   }
 
   function cleanupTouchDrag() {
+    if (touchState.holdTimer) clearTimeout(touchState.holdTimer);
     if (touchState.scrollRaf) cancelAnimationFrame(touchState.scrollRaf);
     $$('.zen-touch-ghost').forEach((el) => el.remove());
     $$('.zen-widget.dragging').forEach((el) => el.classList.remove('dragging'));
@@ -1206,8 +1353,8 @@ function initDragAndDrop() {
     touchState.widget = null;
     touchState.zone = null;
     touchState.ghost = null;
-    touchState.lastTarget = null;
     touchState.scrollRaf = null;
+    touchState.holdTimer = null;
   }
 
   function finishTouchDrag() {
@@ -1228,19 +1375,8 @@ function initDragAndDrop() {
     }
   }
 
-  document.addEventListener('pointerdown', (e) => {
-    if (document.body.classList.contains('layout-locked')) return;
-    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-    const handle = e.target.closest('.drag-handle');
-    if (!handle) return;
-
-    const widget = handle.closest('.zen-widget');
-    const zone = widget?.closest('.module-dropzone');
-    if (!widget || !zone) return;
-
+  function beginTouchDrag(e, widget, zone, captureEl) {
     cleanupTouchDrag();
-    e.preventDefault();
-
     const rect = widget.getBoundingClientRect();
     widget.setAttribute('draggable', 'false');
 
@@ -1254,22 +1390,64 @@ function initDragAndDrop() {
 
     touchState.active = true;
     touchState.pointerId = e.pointerId;
-    touchState.handle = handle;
+    touchState.handle = captureEl;
     touchState.widget = widget;
     touchState.zone = zone;
     touchState.ghost = ghost;
     touchState.offsetX = e.clientX - rect.left;
     touchState.offsetY = e.clientY - rect.top;
     touchState.lastY = e.clientY;
-    touchState.lastTarget = null;
 
     try {
-      handle.setPointerCapture(e.pointerId);
+      captureEl.setPointerCapture(e.pointerId);
     } catch (_) {}
+
+    if (navigator.vibrate) {
+      try { navigator.vibrate(18); } catch (_) {}
+    }
 
     widget.classList.add('dragging');
     zone.classList.add('dropzone-active');
     touchState.scrollRaf = requestAnimationFrame(runAutoScroll);
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('layout-locked')) return;
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+
+    const handle = e.target.closest('.drag-handle');
+    if (handle) {
+      const widget = handle.closest('.zen-widget');
+      const zone = widget?.closest('.module-dropzone');
+      if (!widget || !zone) return;
+      e.preventDefault();
+      beginTouchDrag(e, widget, zone, handle);
+      return;
+    }
+
+    // Long-press (240 ms) sobre el encabezado de cualquier tarjeta táctil
+    const header = e.target.closest('.widget-header, .zen-widget > .zd-row:first-child');
+    if (header && !e.target.closest('button, input, select, a')) {
+      const widget = header.closest('.zen-widget');
+      const zone = widget?.closest('.module-dropzone');
+      if (!widget || !zone) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const cancelHold = (ev) => {
+        if (ev.type === 'pointermove' && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 10) return;
+        clearTimeout(touchState.holdTimer);
+        document.removeEventListener('pointermove', cancelHold);
+        document.removeEventListener('pointerup', cancelHold);
+        document.removeEventListener('pointercancel', cancelHold);
+      };
+      document.addEventListener('pointermove', cancelHold);
+      document.addEventListener('pointerup', cancelHold);
+      document.addEventListener('pointercancel', cancelHold);
+      touchState.holdTimer = setTimeout(() => {
+        cancelHold({ type: 'start' });
+        beginTouchDrag(e, widget, zone, header);
+      }, 240);
+    }
   });
 
   document.addEventListener('pointermove', (e) => {
@@ -1286,14 +1464,9 @@ function initDragAndDrop() {
     if (
       candidate &&
       candidate !== touchState.widget &&
-      candidate !== touchState.lastTarget &&
       candidate.parentElement === touchState.zone
     ) {
-      if (moveWidgetInGrid(touchState.zone, touchState.widget, candidate)) {
-        touchState.lastTarget = candidate;
-      }
-    } else if (!candidate) {
-      touchState.lastTarget = null;
+      moveWidgetInGrid(touchState.zone, touchState.widget, candidate);
     }
   });
 
@@ -1312,6 +1485,7 @@ function initDragAndDrop() {
   });
 
   window.addEventListener('blur', () => {
+    clearAllDragStates();
     if (touchState.active) finishTouchDrag();
   });
 

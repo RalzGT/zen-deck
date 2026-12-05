@@ -745,3 +745,193 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid var(--zd-border) !important;
   border-radius: 12px !important;
 }
+
+/* ==========================================================================
+   PULIDO VISUAL, EFECTOS INTERACTIVOS Y MICRO-TRANSICIONES
+   ========================================================================== */
+#dashboard-module [data-widget-id="pomodoro"],
+#dashboard-module [data-widget-id="habits"],
+#dashboard-module [data-widget-id="notes"],
+#dashboard-module [data-widget-id="links"],
+#dashboard-module [data-widget-id="reminders"] {
+  display: none !important;
+}
+
+.zd-inbox-item {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  transition: background 0.15s ease, transform 180ms ease;
+}
+
+.zd-inbox-item:hover {
+  background: rgba(22, 34, 59, 0.55);
+  transform: translateX(3px);
+}
+
+/* Módulos secundarios (Parleys, Finanzas, Vida, Gaming, Bitácora) */
+.match-card,
+.auto-parley-card {
+  background: var(--zd-bg-surface) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+.odd-chip {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+  color: var(--zd-text-primary) !important;
+}
+
+.odd-chip:hover {
+  border-color: var(--zd-border-dashed) !important;
+  background: var(--zd-bg-elevated) !important;
+}
+
+.odd-chip.selected {
+  background: var(--zd-bg-elevated) !important;
+  border-color: var(--zd-accent) !important;
+  color: var(--zd-text-primary) !important;
+}
+
+.glass-list li {
+  background: var(--zd-bg-canvas) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+}
+
+/* 1. Brillo Spotlight interactivo siguiendo el cursor en cada tarjeta */
+.zen-widget,
+.glass-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background-color 220ms ease,
+    box-shadow 240ms ease;
+}
+
+.zen-widget::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(124, 156, 255, 0.095),
+    transparent 65%
+  );
+  transition: opacity 260ms ease;
+  z-index: 0;
+}
+
+.zen-widget:hover::before {
+  opacity: 1;
+}
+
+.zen-widget:hover {
+  border-color: #293B5E !important;
+  box-shadow: 0 12px 32px -16px rgba(4, 9, 20, 0.85) !important;
+}
+
+.zen-widget > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 2. Estados de Drag & Drop limpios y sin saltos */
+.zen-widget.dragging {
+  opacity: 0.32 !important;
+  transform: scale(0.98) !important;
+  border: 1.5px dashed var(--zd-accent) !important;
+  background: rgba(124, 156, 255, 0.06) !important;
+}
+
+.zen-widget.drag-over {
+  border-color: var(--zd-accent) !important;
+  box-shadow: 0 0 0 1.5px rgba(124, 156, 255, 0.35), 0 14px 30px -12px rgba(7, 11, 20, 0.9) !important;
+}
+
+body.layout-locked .zd-auto-grip {
+  display: none !important;
+}
+
+/* 3. Pulso respiratorio en el indicador de sincronización */
+@keyframes zdSyncPulse {
+  0% { box-shadow: 0 0 0 0 rgba(94, 227, 192, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(94, 227, 192, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(94, 227, 192, 0); }
+}
+
+.zd-sync-dot {
+  animation: zdSyncPulse 2.6s infinite ease-out;
+}
+
+/* 4. Entrada en cascada suave al cambiar de módulo */
+@keyframes zdCardCascadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.module-stack:not(.hidden) .zen-widget {
+  animation: zdCardCascadeIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.module-stack:not(.hidden) .zen-widget:nth-child(1) { animation-delay: 20ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(2) { animation-delay: 55ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(3) { animation-delay: 90ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(4) { animation-delay: 125ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(5) { animation-delay: 160ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(6) { animation-delay: 195ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(7) { animation-delay: 230ms; }
+.module-stack:not(.hidden) .zen-widget:nth-child(8) { animation-delay: 265ms; }
+
+/* 5. Física de resorte en botones y navegación */
+.zd-btn-primary,
+.zd-icon-square,
+.zd-search-trigger,
+.zd-sidebar-nav .nav-pill,
+.glass-btn,
+.zd-pill,
+.odd-chip {
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    filter 180ms ease;
+}
+
+.zd-btn-primary:active,
+.zd-icon-square:active,
+.glass-btn:active,
+.odd-chip:active,
+.zd-mob-tab:active {
+  transform: scale(0.96);
+}
+
+.zd-sidebar-nav .nav-pill.active {
+  box-shadow: inset 2.5px 0 0 var(--zd-accent) !important;
+}
+
+/* 6. Transición fluida en barras de progreso y KPIs */
+.prob-bar-fill {
+  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#zd-networth-val,
+#zd-quincena-val,
+#zd-weather-temp {
+  font-variant-numeric: tabular-nums;
+}
