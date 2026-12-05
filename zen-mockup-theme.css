@@ -213,8 +213,7 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   max-width: 100% !important;
   margin: 0 !important;
   padding: 0 !important;
-  display: grid !important;
-  grid-template-columns: 232px minmax(0, 1fr);
+  display: block !important;
   background: var(--zd-bg-canvas);
 }
 
@@ -247,7 +246,6 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   animation-delay: -7s;
 }
 
-.zd-sidebar,
 .zd-main {
   position: relative;
   z-index: 1;
@@ -265,22 +263,33 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
 }
 
 /* ==========================================================================
-   SIDEBAR Y NAVEGACIÓN CON INDICADOR ELÁSTICO
+   SIDEBAR FIJA EN ESCRITORIO Y COLAPSABLE A CONVENIENCIA
    ========================================================================== */
 .zd-sidebar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  bottom: 0;
+  width: 232px;
   height: 100vh;
+  overflow-y: auto;
   border-right: 1px solid var(--zd-border);
-  background: rgba(7, 11, 20, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(7, 11, 20, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   box-sizing: border-box;
-  z-index: 30;
+  z-index: 40;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+body.zd-sidebar-collapsed .zd-sidebar {
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .zd-brand {
@@ -421,12 +430,20 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
    ÁREA PRINCIPAL & TOPBAR EJECUTIVO
    ========================================================================== */
 .zd-main {
+  margin-left: 232px;
+  width: calc(100% - 232px);
   padding: 24px 32px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
   box-sizing: border-box;
+  transition: margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.zd-sidebar-collapsed .zd-main {
+  margin-left: 0;
+  width: 100%;
 }
 
 .zd-topbar {
@@ -1236,6 +1253,65 @@ li.completed span {
 #snippets-module [data-widget-id="snippets-vault"] { grid-column: span 8; }
 #snippets-module [data-widget-id="snippets-sla-monitor"] { grid-column: span 12; }
 
+/* Tamaños personalizados al redimensionar con .resize-btn (tienen prioridad) */
+.bento-grid .zen-widget.size-1x1 {
+  grid-column: span 4 !important;
+  grid-row: span 1 !important;
+}
+
+.bento-grid .zen-widget.size-2x1 {
+  grid-column: span 8 !important;
+  grid-row: span 1 !important;
+}
+
+.bento-grid .zen-widget.size-1x2 {
+  grid-column: span 4 !important;
+  grid-row: span 2 !important;
+}
+
+.bento-grid .zen-widget.size-2x2 {
+  grid-column: span 8 !important;
+  grid-row: span 2 !important;
+}
+
+.bento-grid .zen-widget.size-3x1 {
+  grid-column: span 12 !important;
+  grid-row: span 1 !important;
+}
+
+/* Botón discreto de redimensionado en cada tarjeta */
+.zen-widget .zd-auto-resize {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--zd-text-secondary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 0.18s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.zen-widget:hover .zd-auto-resize,
+.zen-widget:focus-within .zd-auto-resize {
+  opacity: 0.85;
+}
+
+.zen-widget .zd-auto-resize:hover {
+  opacity: 1;
+  background: var(--zd-bg-elevated);
+  border-color: var(--zd-border-dashed);
+  color: var(--ac, #7C9CFF);
+}
+
+body.layout-locked .zd-auto-resize,
+body.layout-locked .resize-btn {
+  display: none !important;
+}
+
 .zd-row {
   display: flex;
   align-items: center;
@@ -1266,10 +1342,11 @@ li.completed span {
   }
 
   .zd-main {
+    margin-left: 0 !important;
+    width: 100% !important;
     padding: 20px 16px 96px !important;
     gap: 12px !important;
   }
-
   .zd-topbar {
     align-items: flex-start;
   }

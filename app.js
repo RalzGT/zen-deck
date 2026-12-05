@@ -999,7 +999,7 @@ function switchModule(targetId) {
   }
 }
 
-const SIZE_CYCLE = ['1x1', '2x1', '1x2', '2x2'];
+const SIZE_CYCLE = ['1x1', '2x1', '1x2', '2x2', '3x1'];
 
 function setWidgetSize(widgetEl, size) {
   SIZE_CYCLE.forEach((s) => widgetEl.classList.remove(`size-${s}`));
@@ -3964,8 +3964,11 @@ initDragAndDrop = function () {
     dragState.scrollRaf = requestAnimationFrame(runBoardAutoScroll);
   }
 
-  document.addEventListener('pointerdown', (e) => {
+ document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+
+    // Si "Fijar vista" está activo, bloquear cualquier arrastre
+    if (document.body.classList.contains('layout-locked')) return;
 
     // En móvil exigimos activar "Editar tablero" para no bloquear el scroll vertical
     if (isMobileViewport() && !document.body.classList.contains('board-edit-mode')) return;
@@ -3989,6 +3992,10 @@ initDragAndDrop = function () {
   });
 
   document.addEventListener('pointermove', (e) => {
+    if (document.body.classList.contains('layout-locked')) {
+      if (dragState.pending || dragState.active) resetDragState(false);
+      return;
+    }
     if ((!dragState.pending && !dragState.active) || e.pointerId !== dragState.pointerId) return;
 
     if (dragState.pending && !dragState.active) {
@@ -3999,8 +4006,6 @@ initDragAndDrop = function () {
     }
 
     if (!dragState.active || !dragState.ghost) return;
-    e.preventDefault();
-
     dragState.lastY = e.clientY;
     dragState.ghost.style.left = `${e.clientX - dragState.offsetX}px`;
     dragState.ghost.style.top = `${e.clientY - dragState.offsetY}px`;

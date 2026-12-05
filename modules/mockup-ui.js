@@ -461,6 +461,47 @@
     if (dot) dot.style.display = totalAlerts > 0 ? 'block' : 'none';
   }
 
+  function initSidebarToggle() {
+    const btn = document.getElementById('zd-toggle-sidebar-btn');
+    if (!btn) return;
+    const applySidebarState = (collapsed) => {
+      document.body.classList.toggle('zd-sidebar-collapsed', collapsed);
+      const label = collapsed ? 'Mostrar barra lateral' : 'Ocultar barra lateral';
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-label', label);
+    };
+    const saved = localStorage.getItem('zd_sidebar_collapsed') === '1';
+    applySidebarState(saved);
+
+    btn.addEventListener('click', () => {
+      const next = !document.body.classList.contains('zd-sidebar-collapsed');
+      localStorage.setItem('zd_sidebar_collapsed', next ? '1' : '0');
+      applySidebarState(next);
+    });
+  }
+
+  function ensureWidgetResizeButtons() {
+    document.querySelectorAll('.bento-grid .zen-widget').forEach((widget) => {
+      if (widget.querySelector('.resize-btn')) return;
+      const header = widget.querySelector('.widget-header, :scope > .zd-row:first-child');
+      if (!header) return;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'resize-btn zd-auto-resize';
+      btn.title = 'Cambiar tamaño del panel';
+      btn.setAttribute('aria-label', 'Cambiar tamaño del panel');
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
+      const actionsWrap = header.querySelector('.widget-actions');
+      if (actionsWrap) {
+        actionsWrap.prepend(btn);
+      } else {
+        header.appendChild(btn);
+      }
+    });
+  }
+
   function bindNavigationAndActions() {
     document.getElementById('zd-search-trigger-btn')?.addEventListener('click', () => {
       document.getElementById('open-cmd-palette-btn')?.click();
@@ -564,6 +605,8 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     ensureAmbientOrbs();
+    initSidebarToggle();
+    ensureWidgetResizeButtons();
     bindCardSpotlight();
     bindNavigationAndActions();
     document.getElementById('zd-notifications-btn')?.addEventListener('click', () => {
@@ -573,11 +616,15 @@
     runAllSyncs();
     syncNotificationBadge();
     setTimeout(() => {
+      ensureWidgetResizeButtons();
       hookLiveRenderers();
       runAllSyncs();
       syncNotificationBadge();
     }, 1200);
-    setTimeout(runAllSyncs, 3200);
+    setTimeout(() => {
+      ensureWidgetResizeButtons();
+      runAllSyncs();
+    }, 3200);
     setInterval(() => {
       runAllSyncs();
       syncNotificationBadge();
