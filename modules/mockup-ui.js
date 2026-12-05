@@ -422,15 +422,43 @@
     } catch (_) {}
   }
 
+  function ensureAmbientOrbs() {
+    const shell = document.getElementById('app-view');
+    if (!shell || shell.querySelector('.orb.o1')) return;
+    const o1 = document.createElement('div');
+    o1.className = 'orb o1';
+    o1.setAttribute('aria-hidden', 'true');
+    const o2 = document.createElement('div');
+    o2.className = 'orb o2';
+    o2.setAttribute('aria-hidden', 'true');
+    shell.prepend(o2);
+    shell.prepend(o1);
+  }
+
   function bindCardSpotlight() {
+    const cardSelector = '.zen-widget, .match-card, .auto-parley-card, .catra-boost-card, .slip-card, .module-banner-card, .parleys-header-card';
     document.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
-      const card = e.target.closest('.zen-widget');
+      const card = e.target.closest(cardSelector);
       if (!card) return;
       const rect = card.getBoundingClientRect();
       card.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
       card.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
     }, { passive: true });
+  }
+
+  function syncNotificationBadge() {
+    const notifBtn = document.getElementById('zd-notifications-btn');
+    if (!notifBtn || typeof state === 'undefined') return;
+    const pendingReminders = (state.reminders || []).filter((r) => !r.done).length;
+    const dueBills = (state.plannedPayments || []).filter((p) => p.type === 'expense').length;
+    const totalAlerts = pendingReminders + dueBills;
+    notifBtn.setAttribute(
+      'aria-label',
+      totalAlerts > 0 ? `Notificaciones, ${totalAlerts} pendientes` : 'Sin notificaciones pendientes'
+    );
+    const dot = notifBtn.querySelector('.zd-notif-dot');
+    if (dot) dot.style.display = totalAlerts > 0 ? 'block' : 'none';
   }
 
   function bindNavigationAndActions() {
@@ -535,15 +563,24 @@
   window.syncZenMockupDashboard = runAllSyncs;
 
   window.addEventListener('DOMContentLoaded', () => {
+    ensureAmbientOrbs();
     bindCardSpotlight();
     bindNavigationAndActions();
+    document.getElementById('zd-notifications-btn')?.addEventListener('click', () => {
+      document.getElementById('open-cmd-palette-btn')?.click();
+    });
     hookLiveRenderers();
     runAllSyncs();
+    syncNotificationBadge();
     setTimeout(() => {
       hookLiveRenderers();
       runAllSyncs();
+      syncNotificationBadge();
     }, 1200);
     setTimeout(runAllSyncs, 3200);
-    setInterval(runAllSyncs, 15000);
+    setInterval(() => {
+      runAllSyncs();
+      syncNotificationBadge();
+    }, 15000);
   });
 })();

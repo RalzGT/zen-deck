@@ -1,6 +1,12 @@
 /* ==========================================================================
-   ZEN DECK — SISTEMA DE DISEÑO UNIFICADO (MOCKUP PC & MÓVIL)
+   ZEN DECK — SISTEMA DE DISEÑO UNIFICADO Y EFECTOS EN TODOS LOS MÓDULOS
    ========================================================================== */
+
+@property --a {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 
 :root {
   --zd-bg-canvas: #070B14;
@@ -14,7 +20,8 @@
   --zd-text-secondary: #9FB0D0;
   --zd-text-pill: #B8C6E4;
 
-  --zd-accent: #7C9CFF;
+  --ac: #7C9CFF;
+  --zd-accent: var(--ac);
   --zd-accent-ink: #070B14;
 
   --zd-success-bg: #0F2A27;
@@ -28,7 +35,7 @@
   --zd-font-display: 'Space Grotesk', system-ui, sans-serif;
   --zd-font-mono: 'JetBrains Mono', monospace;
 
-  /* Compatibilidad con variables previas de styles.css */
+  /* Compatibilidad con styles.css */
   --bg-base: var(--zd-bg-canvas);
   --surface-glass: var(--zd-bg-surface);
   --surface-glass-hover: #121D32;
@@ -40,7 +47,35 @@
   --font-mono: var(--zd-font-mono);
 }
 
-/* Base global */
+/* Acento dinámico coherente por módulo */
+body[data-module-theme="dashboard"] { --ac: #7C9CFF; }
+body[data-module-theme="life"]      { --ac: #5EE3C0; }
+body[data-module-theme="finance"]   { --ac: #7C9CFF; }
+body[data-module-theme="parleys"]   { --ac: #8FA8FF; }
+body[data-module-theme="gaming"]    { --ac: #5EE3C0; }
+body[data-module-theme="snippets"]  { --ac: #7C9CFF; }
+
+/* Base global, selección y scrollbars */
+::selection {
+  background: rgba(124, 156, 255, 0.4);
+  color: #ffffff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2A3B5E transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #2A3B5E;
+  border-radius: 999px;
+}
+
 html, body {
   margin: 0;
   background: var(--zd-bg-canvas) !important;
@@ -51,15 +86,129 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+a {
+  color: var(--zd-text-secondary);
+  transition: color 0.2s ease;
+}
+
+a:hover {
+  color: var(--zd-text-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ac, #7C9CFF);
+  outline-offset: 2px;
+}
+
 h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   font-family: var(--zd-font-display) !important;
   letter-spacing: -0.02em;
 }
 
 /* ==========================================================================
-   SHELL PRINCIPAL PC: SIDEBAR 232px + CONTENIDO FLUIDO
+   KEYFRAMES DEL MOCKUP
+   ========================================================================== */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes grow {
+  from { width: 0; }
+}
+
+@keyframes drift {
+  to { transform: translate(70px, 50px) scale(1.15); }
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 178, 87, 0.6); }
+  100% { box-shadow: 0 0 0 10px rgba(255, 178, 87, 0); }
+}
+
+@keyframes pulsem {
+  0% { box-shadow: 0 0 0 0 rgba(94, 227, 192, 0.6); }
+  100% { box-shadow: 0 0 0 9px rgba(94, 227, 192, 0); }
+}
+
+@keyframes spin {
+  to { --a: 360deg; }
+}
+
+@keyframes slidein {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-40deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes blurin {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes soft {
+  50% { box-shadow: 0 0 0 4px rgba(255, 178, 87, 0.14); }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  75% { transform: rotate(2deg); }
+}
+
+/* ==========================================================================
+   SHELL PRINCIPAL PC, ORBES AMBIENTALES Y CUADRÍCULA DE PUNTOS
    ========================================================================== */
 .app-shell.zd-shell {
+  position: relative;
+  overflow-x: clip;
   min-height: 100vh;
   max-width: 100% !important;
   margin: 0 !important;
@@ -69,12 +218,63 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   background: var(--zd-bg-canvas);
 }
 
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+
+.orb.o1 {
+  width: 460px;
+  height: 460px;
+  background: var(--ac, #7C9CFF);
+  opacity: 0.24;
+  top: -170px;
+  right: 60px;
+  transition: background 0.6s ease;
+}
+
+.orb.o2 {
+  width: 380px;
+  height: 380px;
+  background: #3DD6B0;
+  opacity: 0.13;
+  bottom: -170px;
+  left: 260px;
+  animation-delay: -7s;
+}
+
+.zd-sidebar,
+.zd-main {
+  position: relative;
+  z-index: 1;
+}
+
+.zd-main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px) 0 0 / 22px 22px;
+  -webkit-mask-image: linear-gradient(#000, transparent 75%);
+  mask-image: linear-gradient(#000, transparent 75%);
+}
+
+/* ==========================================================================
+   SIDEBAR Y NAVEGACIÓN CON INDICADOR ELÁSTICO
+   ========================================================================== */
 .zd-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
   border-right: 1px solid var(--zd-border);
-  background: var(--zd-bg-canvas);
+  background: rgba(7, 11, 20, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
@@ -94,12 +294,18 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--zd-accent);
+  background: var(--ac, #7C9CFF);
   color: var(--zd-accent-ink);
   display: grid;
   place-items: center;
   font: 600 16px var(--zd-font-display);
   flex-shrink: 0;
+  animation: pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  transition: background 0.4s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.zd-brand:hover .zd-brand-badge {
+  transform: scale(1.08) rotate(-6deg);
 }
 
 .zd-brand-title {
@@ -120,6 +326,7 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
 }
 
 .zd-sidebar-nav .nav-pill {
+  position: relative;
   display: flex !important;
   align-items: center;
   justify-content: flex-start;
@@ -133,29 +340,66 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   font: 500 14px var(--zd-font-sans) !important;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  animation: slidein 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.zd-sidebar-nav .nav-pill:nth-child(1) { animation-delay: 0.03s; }
+.zd-sidebar-nav .nav-pill:nth-child(2) { animation-delay: 0.08s; }
+.zd-sidebar-nav .nav-pill:nth-child(3) { animation-delay: 0.13s; }
+.zd-sidebar-nav .nav-pill:nth-child(4) { animation-delay: 0.18s; }
+.zd-sidebar-nav .nav-pill:nth-child(5) { animation-delay: 0.23s; }
+.zd-sidebar-nav .nav-pill:nth-child(6) { animation-delay: 0.28s; }
+
+.zd-sidebar-nav .nav-pill::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 3px;
+  background: var(--ac, #7C9CFF);
+  transform: translateY(-50%);
+  transition: height 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .zd-sidebar-nav .nav-pill:hover {
-  background: rgba(22, 34, 59, 0.55) !important;
+  background: #121B30 !important;
   color: var(--zd-text-primary) !important;
+  transform: translateX(3px);
+}
+
+.zd-sidebar-nav .nav-pill:hover::after {
+  height: 18px;
 }
 
 .zd-sidebar-nav .nav-pill.active {
   background: var(--zd-bg-elevated) !important;
   color: var(--zd-text-primary) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 0 0 1px #2A3B5E, 0 8px 20px -10px rgba(124, 156, 255, 0.6) !important;
+}
+
+.zd-sidebar-nav .nav-pill.active::after {
+  height: 24px;
 }
 
 .zd-sidebar-nav .nav-pill svg {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.zd-sidebar-nav .nav-pill:hover svg {
+  transform: scale(1.2) rotate(-8deg);
 }
 
 .zd-sync-card {
   margin-top: auto;
-  background: var(--zd-bg-surface);
+  background: rgba(14, 22, 38, 0.66);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid var(--zd-border);
   border-radius: 16px;
   padding: 12px;
@@ -170,6 +414,7 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   border-radius: 4px;
   background: var(--zd-success-text);
   flex-shrink: 0;
+  animation: pulsem 2.4s ease-out infinite;
 }
 
 /* ==========================================================================
@@ -185,6 +430,8 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
 }
 
 .zd-topbar {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -194,6 +441,7 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   padding: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .zd-greeting-title {
@@ -230,11 +478,14 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   color: var(--zd-text-secondary);
   font: 400 14px var(--zd-font-sans);
   cursor: pointer;
-  transition: border-color 0.16s ease;
+  transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease, color 0.2s ease;
 }
 
-.zd-search-trigger:hover {
-  border-color: var(--zd-border-dashed);
+.zd-search-trigger:hover,
+.zd-search-trigger:focus-visible {
+  width: 340px;
+  border-color: var(--ac, #7C9CFF);
+  box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.2);
   color: var(--zd-text-primary);
 }
 
@@ -250,10 +501,53 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   color: var(--zd-text-primary) !important;
   position: relative;
   cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
 }
 
 .zd-icon-square:hover {
   background: var(--zd-bg-elevated) !important;
+  border-color: var(--zd-border-dashed) !important;
+  transform: translateY(-1px);
+}
+
+.zd-icon-square:active {
+  transform: scale(0.96);
+}
+
+/* Tooltip elegante automático para botones con aria-label */
+.zd-icon-square[aria-label]::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  white-space: nowrap;
+  font: 500 12px var(--zd-font-sans);
+  background: var(--zd-bg-elevated);
+  border: 1px solid var(--zd-border-dashed);
+  color: var(--zd-text-primary);
+  padding: 6px 10px;
+  border-radius: 8px;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  z-index: 60;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.zd-icon-square[aria-label]:hover::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* Campana de notificaciones animada */
+#zd-notifications-btn svg,
+button[aria-label^="Notific"] svg {
+  transform-origin: 50% 8%;
+}
+
+#zd-notifications-btn:hover svg,
+button[aria-label^="Notific"]:hover svg {
+  animation: wiggle 0.9s ease-in-out;
 }
 
 .zd-notif-dot {
@@ -264,14 +558,16 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   height: 8px;
   border-radius: 4px;
   background: var(--zd-warning-text);
+  animation: pulse 2.2s ease-out infinite;
 }
 
-.zd-btn-primary {
-  height: 44px;
-  padding: 0 18px !important;
+.zd-btn-primary,
+.glass-btn.primary {
+  position: relative;
+  overflow: hidden;
   border-radius: 12px !important;
   border: 0 !important;
-  background: var(--zd-accent) !important;
+  background: var(--ac, #7C9CFF) !important;
   color: var(--zd-accent-ink) !important;
   font: 600 14px var(--zd-font-sans) !important;
   display: inline-flex;
@@ -279,39 +575,265 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: filter 0.16s ease, transform 0.12s ease;
+  transition: transform 0.15s ease, box-shadow 0.25s ease, filter 0.2s ease, background 0.4s ease;
 }
 
-.zd-btn-primary:hover {
-  filter: brightness(1.07);
+.zd-btn-primary {
+  height: 44px;
+  padding: 0 18px !important;
+}
+
+.zd-btn-primary::after,
+.glass-btn.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+
+.zd-btn-primary:hover,
+.glass-btn.primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 10px 26px -8px rgba(124, 156, 255, 0.75) !important;
+}
+
+.zd-btn-primary:hover::after,
+.glass-btn.primary:hover::after {
+  transform: translateX(120%);
+}
+
+.zd-btn-primary:active,
+.glass-btn.primary:active {
+  transform: scale(0.96);
 }
 
 /* ==========================================================================
-   TARJETAS, PILLS, ETIQUETAS Y COMPONENTES COMPARTIDOS (TODOS LOS MÓDULOS)
+   TARJETAS EN TODOS LOS MÓDULOS: CRISTAL + BORDE CÓNICO + DESTELLO + SPOTLIGHT
    ========================================================================== */
 .glass-card,
 .widget-card,
 .module-banner-card,
 .parleys-header-card,
 .slip-card,
+.match-card,
+.auto-parley-card,
+.catra-boost-card,
 .modal-card,
 .auth-card {
-  background: var(--zd-bg-surface) !important;
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(14, 22, 38, 0.66) !important;
   border: 1px solid var(--zd-border) !important;
   border-radius: 16px !important;
   padding: 18px !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    background-color 0.3s ease;
 }
 
+/* Borde cónico giratorio + spotlight de cursor */
+.zen-widget::before,
+.match-card::before,
+.auto-parley-card::before,
+.catra-boost-card::before,
+.slip-card::before,
+.module-banner-card::before,
+.parleys-header-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 17px;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--a),
+    transparent 0 62%,
+    var(--ac, #7C9CFF) 82%,
+    #3DD6B0 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+  z-index: 2;
+  animation: spin 3.5s linear infinite;
+}
+
+/* Destello diagonal al pasar el cursor + spotlight radial */
+.zen-widget::after,
+.match-card::after,
+.auto-parley-card::after,
+.catra-boost-card::after,
+.slip-card::after,
+.module-banner-card::after,
+.parleys-header-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(124, 156, 255, 0.085), transparent 65%),
+    linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.07) 50%, transparent 58%) 150% 0 / 250% 100% no-repeat;
+  transition: background-position 0.9s ease;
+}
+
+.zen-widget:hover::before,
+.zen-widget:focus-within::before,
+.match-card:hover::before,
+.auto-parley-card:hover::before,
+.catra-boost-card:hover::before,
+.slip-card:hover::before,
+.module-banner-card:hover::before,
+.parleys-header-card:hover::before {
+  opacity: 1;
+}
+
+.zen-widget:hover::after,
+.match-card:hover::after,
+.auto-parley-card:hover::after,
+.catra-boost-card:hover::after,
+.slip-card:hover::after,
+.module-banner-card:hover::after,
+.parleys-header-card:hover::after {
+  background-position: -50% 0;
+}
+
+.zen-widget:hover,
+.match-card:hover,
+.auto-parley-card:hover,
+.catra-boost-card:hover,
+.slip-card:hover {
+  transform: translateY(-4px);
+  border-color: #34476F !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -18px rgba(124, 156, 255, 0.5) !important;
+}
+
+.zen-widget:focus-within,
+.match-card:focus-within,
+.slip-card:focus-within {
+  border-color: var(--ac, #7C9CFF) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 3px rgba(124, 156, 255, 0.14), 0 18px 40px -18px rgba(124, 156, 255, 0.5) !important;
+}
+
+.zen-widget:active,
+.match-card:active {
+  transform: translateY(-2px) scale(0.995);
+}
+
+.zen-widget > *,
+.match-card > *,
+.auto-parley-card > *,
+.catra-boost-card > *,
+.slip-card > *,
+.module-banner-card > *,
+.parleys-header-card > * {
+  position: relative;
+  z-index: 3;
+}
+
+/* Resplandor ambiental cálido en tarjetas clave de cada módulo */
+#dashboard-module [data-widget-id="weather"],
+#life-module [data-widget-id="life-mail"],
+#finance-module [data-widget-id="fin-perspective"],
+#gaming-module [data-widget-id="gaming-roulette"],
+#snippets-module [data-widget-id="snippets-sla-monitor"],
+.auto-parley-card:first-child {
+  background-image: radial-gradient(circle at 90% 6%, rgba(255, 178, 87, 0.18), transparent 46%) !important;
+}
+
+/* Cascada de entrada en todos los módulos y tarjetas dinámicas */
+.module-stack:not(.hidden) .module-banner-card,
+.module-stack:not(.hidden) .parleys-header-card,
+.module-stack:not(.hidden) .zen-widget,
+.module-stack:not(.hidden) .match-card,
+.module-stack:not(.hidden) .auto-parley-card,
+.module-stack:not(.hidden) .catra-boost-card,
+.module-stack:not(.hidden) .slip-card {
+  animation: rise 0.72s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.module-stack:not(.hidden) .bento-grid > :nth-child(1),
+.module-stack:not(.hidden) .matches-grid > :nth-child(1) { animation-delay: 0.04s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(2),
+.module-stack:not(.hidden) .matches-grid > :nth-child(2) { animation-delay: 0.09s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(3),
+.module-stack:not(.hidden) .matches-grid > :nth-child(3) { animation-delay: 0.14s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(4),
+.module-stack:not(.hidden) .matches-grid > :nth-child(4) { animation-delay: 0.19s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(5),
+.module-stack:not(.hidden) .matches-grid > :nth-child(5) { animation-delay: 0.24s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(6),
+.module-stack:not(.hidden) .matches-grid > :nth-child(6) { animation-delay: 0.29s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(7),
+.module-stack:not(.hidden) .matches-grid > :nth-child(7) { animation-delay: 0.34s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(8),
+.module-stack:not(.hidden) .matches-grid > :nth-child(8) { animation-delay: 0.39s; }
+.module-stack:not(.hidden) .bento-grid > :nth-child(n+9),
+.module-stack:not(.hidden) .matches-grid > :nth-child(n+9) { animation-delay: 0.44s; }
+
+/* Drag & Drop sin interferencia visual */
+.zen-widget.dragging {
+  opacity: 0.32 !important;
+  transform: scale(0.98) !important;
+  border: 1.5px dashed var(--ac, #7C9CFF) !important;
+  background: rgba(124, 156, 255, 0.06) !important;
+}
+
+.zen-widget.dragging::before,
+.zen-widget.dragging::after {
+  display: none !important;
+}
+
+.zen-widget.drag-over {
+  border-color: var(--ac, #7C9CFF) !important;
+  box-shadow: 0 0 0 1.5px rgba(124, 156, 255, 0.35), 0 14px 30px -12px rgba(7, 11, 20, 0.9) !important;
+}
+
+body.layout-locked .zd-auto-grip {
+  display: none !important;
+}
+
+/* Métricas grandes con blurin y resplandor en hover */
+.big-metric,
+.zd-kpi,
+#zd-weather-temp,
+#zd-networth-val,
+#zd-quincena-val {
+  font-variant-numeric: tabular-nums;
+  animation: blurin 0.85s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  transition: text-shadow 0.4s ease;
+}
+
+.zen-widget:hover .big-metric,
+.zen-widget:hover .zd-kpi,
+.zen-widget:hover #zd-weather-temp,
+.zen-widget:hover #zd-networth-val,
+.zen-widget:hover #zd-quincena-val,
+.slip-card:hover #slip-payout {
+  text-shadow: 0 0 22px rgba(124, 156, 255, 0.45);
+}
+
+/* Contenedores internos */
 .nested-glass-card,
 .slip-summary-box,
 .roulette-stage,
 .squad-result-box,
 .focus-task-box,
 .focus-ambient-box {
-  background: var(--zd-bg-canvas) !important;
+  background: rgba(7, 11, 20, 0.72) !important;
   border: 1px solid var(--zd-border) !important;
   border-radius: 12px !important;
 }
@@ -332,7 +854,13 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   font-size: 12px;
 }
 
+/* ==========================================================================
+   BADGES / PILLS CON REBOTE Y PULSO DE ADVERTENCIA
+   ========================================================================== */
 .glass-pill, .zd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px !important;
   font-weight: 600 !important;
   padding: 3px 9px !important;
@@ -341,6 +869,11 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   color: var(--zd-text-pill) !important;
   border: 1px solid transparent !important;
   white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+}
+
+.glass-pill:hover, .zd-pill:hover {
+  transform: translateY(-1px) scale(1.06);
 }
 
 .zd-pill-success, .badge-market, .prob-val-high {
@@ -348,9 +881,10 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   color: var(--zd-success-text) !important;
 }
 
-.zd-pill-warning, .badge-estimated {
+.zd-pill-warning, .badge-estimated, .zen-overlap-badge {
   background: var(--zd-warning-bg) !important;
   color: var(--zd-warning-text) !important;
+  animation: soft 2.6s ease-in-out infinite;
 }
 
 .zd-pill-danger {
@@ -364,7 +898,114 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   border: 1px solid var(--zd-border) !important;
 }
 
-/* Botones e Inputs unificados en todos los módulos */
+/* ==========================================================================
+   GRÁFICAS SVG Y BARRAS DE PROGRESO ANIMADAS EN TODOS LOS MÓDULOS
+   ========================================================================== */
+.zen-widget svg polyline,
+.trend-chart-svg polyline,
+.trend-chart-svg path {
+  stroke-dasharray: 640;
+  stroke-dashoffset: 640;
+  animation: draw 1.6s 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transition: stroke-width 0.3s ease, filter 0.3s ease;
+}
+
+.zen-widget svg polygon,
+.trend-chart-svg polygon {
+  animation: fadein 1s 1.1s backwards;
+}
+
+.zen-widget:hover svg polyline,
+.zen-widget:hover .trend-chart-svg polyline,
+.zen-widget:hover .trend-chart-svg path {
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 6px var(--ac, #7C9CFF));
+}
+
+.prob-bar-bg {
+  height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--zd-bg-elevated) !important;
+  overflow: hidden;
+}
+
+.prob-bar-fill {
+  position: relative;
+  overflow: hidden;
+  height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--ac, #7C9CFF) !important;
+  animation: grow 1.2s 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.prob-bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: translateX(-100%);
+  animation: sheen 2.8s 1.8s ease-in-out infinite;
+}
+
+.prob-bar-fill.income-fill {
+  background: var(--zd-success-text) !important;
+}
+
+.prob-bar-fill.expense-fill {
+  background: var(--zd-warning-text) !important;
+}
+
+/* ==========================================================================
+   FILAS INTERACTIVAS, AVATARES, BOTONES, INPUTS Y CHECKBOXES
+   ========================================================================== */
+.zd-row,
+.zd-inbox-item,
+.glass-list li,
+.coop-cand-row {
+  border-radius: 10px;
+  transition: background 0.2s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s ease;
+}
+
+.zen-widget > .zd-row:not(.widget-header) {
+  margin: -4px -8px;
+  padding: 5px 8px;
+}
+
+.zen-widget > .zd-row:not(.widget-header):hover,
+.zd-inbox-item:hover,
+.glass-list li:hover,
+.coop-cand-row:hover {
+  background: rgba(124, 156, 255, 0.09) !important;
+  transform: translateX(3px);
+}
+
+.glass-list li {
+  background: rgba(7, 11, 20, 0.72) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+}
+
+.zd-avatar-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--zd-bg-elevated);
+  color: var(--zd-text-primary);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 13px;
+  flex-shrink: 0;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease;
+}
+
+.zd-row:hover .zd-avatar-circle,
+.zd-inbox-item:hover .zd-avatar-circle {
+  transform: scale(1.14) rotate(-6deg);
+  background: #22335A !important;
+}
+
 .glass-btn {
   border-radius: 12px !important;
   border: 1px solid var(--zd-border) !important;
@@ -373,24 +1014,19 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   font-family: var(--zd-font-sans) !important;
   font-weight: 500 !important;
   box-shadow: none !important;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
 }
 
 .glass-btn:hover {
   border-color: var(--zd-border-dashed) !important;
   background: #1C2B4A !important;
+  transform: translateY(-1px);
+  filter: brightness(1.08);
 }
 
-.glass-btn.primary {
-  background: var(--zd-accent) !important;
-  color: var(--zd-accent-ink) !important;
-  border-color: var(--zd-accent) !important;
-  font-weight: 600 !important;
-}
-
-.glass-btn.danger {
-  background: var(--zd-danger-bg) !important;
-  color: var(--zd-danger-text) !important;
-  border-color: rgba(255, 122, 147, 0.25) !important;
+.glass-btn:active {
+  transform: scale(0.96);
 }
 
 .zd-btn-dashed {
@@ -403,12 +1039,13 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   color: var(--zd-text-pill);
   font: 500 14px var(--zd-font-sans);
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
 .zd-btn-dashed:hover {
   background: rgba(22, 34, 59, 0.45);
-  border-color: var(--zd-accent);
+  border-color: var(--ac, #7C9CFF);
+  transform: translateY(-1px);
 }
 
 input[type="text"],
@@ -422,21 +1059,73 @@ input[type="url"],
 input[type="search"],
 select,
 textarea {
-  background: var(--zd-bg-canvas) !important;
+  background: rgba(7, 11, 20, 0.85) !important;
   border: 1px solid var(--zd-border) !important;
   border-radius: 12px !important;
   color: var(--zd-text-primary) !important;
   font-family: var(--zd-font-sans) !important;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-input:focus, select:focus, textarea:focus {
-  border-color: var(--zd-accent) !important;
+input:focus, select:focus, textarea:focus, label:focus-within {
+  border-color: var(--ac, #7C9CFF) !important;
+  box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.2) !important;
   outline: none !important;
 }
 
-/* Segmented controls & filter pills across Life, Finance, Parleys, Gaming, Snippets */
+/* Checkboxes personalizados estilo mockup en todos los módulos */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  cursor: pointer;
+  border: 1.5px solid #3A4C75 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: #070B14;
+  transform: scale(0);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+}
+
+input[type="checkbox"]:checked {
+  background: var(--ac, #7C9CFF) !important;
+  border-color: var(--ac, #7C9CFF) !important;
+}
+
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--ac, #7C9CFF) !important;
+  transform: scale(1.12);
+}
+
+input[type="checkbox"]:checked + label,
+input[type="checkbox"]:checked + span,
+li.completed span {
+  color: var(--zd-text-secondary) !important;
+  text-decoration: line-through;
+  text-decoration-color: var(--ac, #7C9CFF);
+  transition: color 0.3s ease;
+}
+
+/* Segmented controls, filtros y chips de cuotas (Parleys) */
 .seg-control {
-  background: var(--zd-bg-canvas) !important;
+  background: rgba(7, 11, 20, 0.78) !important;
   border: 1px solid var(--zd-border) !important;
   border-radius: 12px !important;
   padding: 3px !important;
@@ -446,6 +1135,7 @@ input:focus, select:focus, textarea:focus {
   border-radius: 9px !important;
   color: var(--zd-text-secondary) !important;
   font-weight: 500 !important;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
 }
 
 .seg-btn.active {
@@ -461,41 +1151,49 @@ input:focus, select:focus, textarea:focus {
   background: var(--zd-bg-surface) !important;
   border: 1px solid var(--zd-border) !important;
   color: var(--zd-text-secondary) !important;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.pill-group .nav-pill:hover {
+  transform: translateY(-1px);
+  color: var(--zd-text-primary) !important;
 }
 
 .pill-group .nav-pill.active {
   background: var(--zd-bg-elevated) !important;
   color: var(--zd-text-primary) !important;
+  border-color: var(--ac, #7C9CFF) !important;
+}
+
+.odd-chip {
+  background: rgba(7, 11, 20, 0.78) !important;
+  border: 1px solid var(--zd-border) !important;
+  border-radius: 12px !important;
+  color: var(--zd-text-primary) !important;
+  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.odd-chip:hover {
   border-color: var(--zd-border-dashed) !important;
-}
-
-/* Barras de progreso */
-.prob-bar-bg {
-  height: 8px !important;
-  border-radius: 4px !important;
   background: var(--zd-bg-elevated) !important;
-  overflow: hidden;
+  transform: translateY(-1px);
 }
 
-.prob-bar-fill {
-  height: 8px !important;
-  border-radius: 4px !important;
-  background: var(--zd-accent) !important;
-}
-
-.prob-bar-fill.income-fill {
-  background: var(--zd-success-text) !important;
-}
-
-.prob-bar-fill.expense-fill {
-  background: var(--zd-warning-text) !important;
+.odd-chip.selected {
+  background: var(--zd-bg-elevated) !important;
+  border-color: var(--ac, #7C9CFF) !important;
+  box-shadow: 0 0 0 2px rgba(124, 156, 255, 0.2) !important;
 }
 
 /* ==========================================================================
-   GRID BENTO DE 12 COLUMNAS (MOCKUP PC)
+   GRID BENTO DE 12 COLUMNAS EN TODOS LOS MÓDULOS
    ========================================================================== */
 #dashboard-module .bento-grid,
-.zd-bento-12 {
+.zd-bento-12,
+#life-module .bento-grid,
+#finance-module .bento-grid,
+#gaming-module .bento-grid,
+#snippets-module .bento-grid {
   display: grid !important;
   grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
   gap: 16px !important;
@@ -508,54 +1206,12 @@ input:focus, select:focus, textarea:focus {
 .zd-span-7 { grid-column: span 7; }
 .zd-span-12 { grid-column: span 12; }
 
-/* Filas y avatares internos del mockup */
-.zd-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.zd-avatar-circle {
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
-  background: var(--zd-bg-elevated);
-  color: var(--zd-text-primary);
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
-.zd-todo-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 32px;
-}
-
-.zd-todo-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--zd-accent);
-  cursor: pointer;
-}
-
-.zd-todo-row.done label {
-  color: var(--zd-text-secondary);
-  text-decoration: line-through;
-}
-
-/* Módulos secundarios en Grid de 12 columnas */
-#life-module .bento-grid,
-#finance-module .bento-grid,
-#gaming-module .bento-grid,
-#snippets-module .bento-grid {
-  display: grid !important;
-  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-  gap: 16px !important;
+#dashboard-module [data-widget-id="pomodoro"],
+#dashboard-module [data-widget-id="habits"],
+#dashboard-module [data-widget-id="scratchpad"],
+#dashboard-module [data-widget-id="links"],
+#dashboard-module [data-widget-id="reminders"] {
+  display: none !important;
 }
 
 #life-module [data-widget-id="life-mail"] { grid-column: span 7; }
@@ -580,8 +1236,20 @@ input:focus, select:focus, textarea:focus {
 #snippets-module [data-widget-id="snippets-vault"] { grid-column: span 8; }
 #snippets-module [data-widget-id="snippets-sla-monitor"] { grid-column: span 12; }
 
+.zd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zd-inbox-item {
+  padding: 6px 8px;
+  margin: 0 -8px;
+}
+
 /* ==========================================================================
-   ADAPTACIÓN MÓVIL (<= 768px — MOCKUP 390x844)
+   ADAPTACIÓN MÓVIL (<= 960px)
    ========================================================================== */
 .zd-mobile-fab,
 .zd-mobile-bottom-nav {
@@ -633,13 +1301,11 @@ input:focus, select:focus, textarea:focus {
     padding: 14px !important;
   }
 
-  /* Fila de 2 columnas en móvil para Clima y Mi quincena como en el mockup */
   #dashboard-module [data-widget-id="weather"],
   #dashboard-module [data-widget-id="quincena"] {
     grid-column: span 1 !important;
   }
 
-  /* Botón flotante + (Captura rápida) */
   .zd-mobile-fab {
     position: fixed;
     right: 16px;
@@ -648,16 +1314,20 @@ input:focus, select:focus, textarea:focus {
     height: 52px;
     border-radius: 26px;
     border: 0;
-    background: var(--zd-accent);
+    background: var(--ac, #7C9CFF);
     color: var(--zd-accent-ink);
     display: grid;
     place-items: center;
     box-shadow: 0 8px 24px rgba(7, 11, 20, 0.55);
     z-index: 45;
     cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  /* Barra inferior fija de 5 pestañas */
+  .zd-mobile-fab:active {
+    transform: scale(0.92);
+  }
+
   .zd-mobile-bottom-nav {
     position: fixed;
     left: 0;
@@ -684,254 +1354,25 @@ input:focus, select:focus, textarea:focus {
     font: 500 11px var(--zd-font-sans);
     min-height: 44px;
     cursor: pointer;
+    transition: color 0.2s ease, transform 0.2s ease;
+  }
+
+  .zd-mob-tab:active {
+    transform: scale(0.94);
   }
 
   .zd-mob-tab.active {
-    color: var(--zd-accent);
+    color: var(--ac, #7C9CFF);
   }
-}
-/* ==========================================================================
-   PASO 3: PULIDO FINAL DEL DASHBOARD Y MÓDULOS SECUNDARIOS
-   ========================================================================== */
-#dashboard-module [data-widget-id="pomodoro"],
-#dashboard-module [data-widget-id="habits"],
-#dashboard-module [data-widget-id="notes"],
-#dashboard-module [data-widget-id="links"],
-#dashboard-module [data-widget-id="reminders"] {
-  display: none !important;
-}
-
-.zd-inbox-item {
-  padding: 6px 8px;
-  margin: 0 -8px;
-  border-radius: 10px;
-  transition: background 0.15s ease;
-}
-
-.zd-inbox-item:hover {
-  background: rgba(22, 34, 59, 0.55);
-}
-
-/* Módulos secundarios (Parleys, Finanzas, Vida, Gaming, Bitácora) */
-.match-card,
-.auto-parley-card {
-  background: var(--zd-bg-surface) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 16px !important;
-  box-shadow: none !important;
-}
-
-.odd-chip {
-  background: var(--zd-bg-canvas) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 12px !important;
-  color: var(--zd-text-primary) !important;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.odd-chip:hover {
-  border-color: var(--zd-border-dashed) !important;
-  background: var(--zd-bg-elevated) !important;
-}
-
-.odd-chip.selected {
-  background: var(--zd-bg-elevated) !important;
-  border-color: var(--zd-accent) !important;
-  color: var(--zd-text-primary) !important;
-}
-
-.glass-list li {
-  background: var(--zd-bg-canvas) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 12px !important;
 }
 
 /* ==========================================================================
-   PULIDO VISUAL, EFECTOS INTERACTIVOS Y MICRO-TRANSICIONES
+   ACCESIBILIDAD: REDUCCIÓN DE MOVIMIENTO
    ========================================================================== */
-#dashboard-module [data-widget-id="pomodoro"],
-#dashboard-module [data-widget-id="habits"],
-#dashboard-module [data-widget-id="notes"],
-#dashboard-module [data-widget-id="links"],
-#dashboard-module [data-widget-id="reminders"] {
-  display: none !important;
-}
-
-.zd-inbox-item {
-  padding: 6px 8px;
-  margin: 0 -8px;
-  border-radius: 10px;
-  transition: background 0.15s ease, transform 180ms ease;
-}
-
-.zd-inbox-item:hover {
-  background: rgba(22, 34, 59, 0.55);
-  transform: translateX(3px);
-}
-
-/* Módulos secundarios (Parleys, Finanzas, Vida, Gaming, Bitácora) */
-.match-card,
-.auto-parley-card {
-  background: var(--zd-bg-surface) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 16px !important;
-  box-shadow: none !important;
-}
-
-.odd-chip {
-  background: var(--zd-bg-canvas) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 12px !important;
-  color: var(--zd-text-primary) !important;
-}
-
-.odd-chip:hover {
-  border-color: var(--zd-border-dashed) !important;
-  background: var(--zd-bg-elevated) !important;
-}
-
-.odd-chip.selected {
-  background: var(--zd-bg-elevated) !important;
-  border-color: var(--zd-accent) !important;
-  color: var(--zd-text-primary) !important;
-}
-
-.glass-list li {
-  background: var(--zd-bg-canvas) !important;
-  border: 1px solid var(--zd-border) !important;
-  border-radius: 12px !important;
-}
-
-/* 1. Brillo Spotlight interactivo siguiendo el cursor en cada tarjeta */
-.zen-widget,
-.glass-card {
-  position: relative;
-  overflow: hidden;
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    background-color 220ms ease,
-    box-shadow 240ms ease;
-}
-
-.zen-widget::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  opacity: 0;
-  background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(124, 156, 255, 0.095),
-    transparent 65%
-  );
-  transition: opacity 260ms ease;
-  z-index: 0;
-}
-
-.zen-widget:hover::before {
-  opacity: 1;
-}
-
-.zen-widget:hover {
-  border-color: #293B5E !important;
-  box-shadow: 0 12px 32px -16px rgba(4, 9, 20, 0.85) !important;
-}
-
-.zen-widget > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* 2. Estados de Drag & Drop limpios y sin saltos */
-.zen-widget.dragging {
-  opacity: 0.32 !important;
-  transform: scale(0.98) !important;
-  border: 1.5px dashed var(--zd-accent) !important;
-  background: rgba(124, 156, 255, 0.06) !important;
-}
-
-.zen-widget.drag-over {
-  border-color: var(--zd-accent) !important;
-  box-shadow: 0 0 0 1.5px rgba(124, 156, 255, 0.35), 0 14px 30px -12px rgba(7, 11, 20, 0.9) !important;
-}
-
-body.layout-locked .zd-auto-grip {
-  display: none !important;
-}
-
-/* 3. Pulso respiratorio en el indicador de sincronización */
-@keyframes zdSyncPulse {
-  0% { box-shadow: 0 0 0 0 rgba(94, 227, 192, 0.55); }
-  70% { box-shadow: 0 0 0 7px rgba(94, 227, 192, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(94, 227, 192, 0); }
-}
-
-.zd-sync-dot {
-  animation: zdSyncPulse 2.6s infinite ease-out;
-}
-
-/* 4. Entrada en cascada suave al cambiar de módulo */
-@keyframes zdCardCascadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.988);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.module-stack:not(.hidden) .zen-widget {
-  animation: zdCardCascadeIn 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.module-stack:not(.hidden) .zen-widget:nth-child(1) { animation-delay: 20ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(2) { animation-delay: 55ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(3) { animation-delay: 90ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(4) { animation-delay: 125ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(5) { animation-delay: 160ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(6) { animation-delay: 195ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(7) { animation-delay: 230ms; }
-.module-stack:not(.hidden) .zen-widget:nth-child(8) { animation-delay: 265ms; }
-
-/* 5. Física de resorte en botones y navegación */
-.zd-btn-primary,
-.zd-icon-square,
-.zd-search-trigger,
-.zd-sidebar-nav .nav-pill,
-.glass-btn,
-.zd-pill,
-.odd-chip {
-  transition:
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    filter 180ms ease;
-}
-
-.zd-btn-primary:active,
-.zd-icon-square:active,
-.glass-btn:active,
-.odd-chip:active,
-.zd-mob-tab:active {
-  transform: scale(0.96);
-}
-
-.zd-sidebar-nav .nav-pill.active {
-  box-shadow: inset 2.5px 0 0 var(--zd-accent) !important;
-}
-
-/* 6. Transición fluida en barras de progreso y KPIs */
-.prob-bar-fill {
-  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-#zd-networth-val,
-#zd-quincena-val,
-#zd-weather-temp {
-  font-variant-numeric: tabular-nums;
 }
