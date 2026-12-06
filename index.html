@@ -1053,7 +1053,7 @@
 
           <ul id="slip-legs-list" class="glass-list"></ul>
 
-          <div class="inline-form">
+         <div class="inline-form">
             <input type="number" id="slip-stake" value="100" min="1" step="any" />
             <select id="slip-currency">
               <option value="HNL">HNL</option>
@@ -1061,6 +1061,12 @@
               <option value="EUR">EUR</option>
               <option value="MXN">MXN</option>
               <option value="DOP">DOP</option>
+            </select>
+          </div>
+
+          <div class="inline-form" style="margin-top: 0.45rem;">
+            <select id="slip-account-select" aria-label="Cuenta de Tesorería">
+              <option value="">Solo seguimiento (sin descontar cuenta)</option>
             </select>
           </div>
 
@@ -1077,9 +1083,15 @@
               <span>Pago potencial</span>
               <strong id="slip-payout" style="font-size: 1.15rem; color: var(--accent);">0.00 HNL</strong>
             </div>
-     </div>
+          </div>
+
+          <button type="button" id="place-parley-btn" class="glass-btn primary" style="width: 100%; justify-content: center; margin-top: 0.65rem;">
+            Registrar Boleto y Sincronizar
+          </button>
         </aside>
       </div>
+
+      <div id="parley-bankroll-section" class="module-stack" style="margin-top: 1rem;"></div>
       <div class="bento-grid module-dropzone"></div>
     </section>
     <!-- ==========================================

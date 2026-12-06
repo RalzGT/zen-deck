@@ -68,13 +68,13 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const ESPN_LEAGUES = [
-  { slug: 'fifa.friendly', name: 'Selecciones / FIFA' },
-  { slug: 'uefa.nations', name: 'Selecciones / FIFA' },
-  { slug: 'concacaf.nations.league', name: 'Selecciones / FIFA' },
+  { slug: 'fifa.friendly', name: 'Amistosos FIFA' },
+  { slug: 'uefa.nations', name: 'Nations League UEFA' },
+  { slug: 'concacaf.nations.league', name: 'Nations League CONCACAF' },
   { slug: 'concacaf.league', name: 'CONCACAF' },
-  { slug: 'fifa.worldq.conmebol', name: 'Eliminatorias' },
-  { slug: 'fifa.worldq.uefa', name: 'Eliminatorias' },
-  { slug: 'fifa.worldq.concacaf', name: 'Eliminatorias' },
+  { slug: 'fifa.worldq.conmebol', name: 'Eliminatorias CONMEBOL' },
+  { slug: 'fifa.worldq.uefa', name: 'Eliminatorias UEFA' },
+  { slug: 'fifa.worldq.concacaf', name: 'Eliminatorias CONCACAF' },
   { slug: 'eng.1', name: 'Premier League' },
   { slug: 'esp.1', name: 'LaLiga' },
   { slug: 'ita.1', name: 'Serie A' },

@@ -1842,3 +1842,796 @@ document.addEventListener('keydown', (e) => {
 });
 window.renderParleysModule = renderParleysModule;
 window.loadParleys = loadParleys;
+
+/* ==========================================================================
+   19. BLOQUE C: LIGAS GRANULARES, LIQUIDACIÓN ESPN, ROI/YIELD Y FAVORITOS
+   ========================================================================== */
+const PLACED_PARLEYS_KEY = 'zen_placed_parleys_v1';
+const FAVORITE_TEAMS_KEY = 'zen_favorite_teams_v1';
+const FAVORITE_ALERTED_KEY = 'zen_favorite_alerted_v1';
+
+state.placedParleys = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLACED_PARLEYS_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+})();
+
+state.favoriteTeams = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVORITE_TEAMS_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+})();
+
+state.onlyFavoriteMatches = false;
+state.parleyResultsCache = state.parleyResultsCache || {};
+
+function savePlacedParleys() {
+  try {
+    localStorage.setItem(PLACED_PARLEYS_KEY, JSON.stringify(state.placedParleys));
+  } catch (_) {}
+}
+
+function saveFavoriteTeams() {
+  try {
+    localStorage.setItem(FAVORITE_TEAMS_KEY, JSON.stringify(state.favoriteTeams));
+  } catch (_) {}
+}
+
+function isTeamFavorite(teamName) {
+  const target = String(teamName || '').trim().toLowerCase();
+  if (!target) return false;
+  return state.favoriteTeams.some((t) => t.toLowerCase() === target);
+}
+
+function isMatchFavorite(match) {
+  return isTeamFavorite(match.home) || isTeamFavorite(match.away);
+}
+
+function toggleFavoriteTeam(teamName) {
+  const clean = String(teamName || '').trim();
+  if (!clean) return;
+  const idx = state.favoriteTeams.findIndex((t) => t.toLowerCase() === clean.toLowerCase());
+  if (idx !== -1) {
+    state.favoriteTeams.splice(idx, 1);
+    showToast(`${clean} eliminado de equipos favoritos.`);
+  } else {
+    state.favoriteTeams.push(clean);
+    showToast(`★ ${clean} agregado a equipos favoritos.`);
+  }
+  saveFavoriteTeams();
+  checkFavoriteTeamsAlerts();
+  renderParleysModule();
+}
+
+function pushParleyCenterNotification(title, body) {
+  try {
+    const key = 'zen_notifications_v1';
+    const current = JSON.parse(localStorage.getItem(key) || '[]');
+    const list = Array.isArray(current) ? current : [];
+    list.unshift({
+      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      body,
+      module: 'parleys-module',
+      createdAt: new Date().toISOString(),
+      read: false
+    });
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 40)));
+  } catch (_) {}
+}
+
+function checkFavoriteTeamsAlerts() {
+  if (!state.favoriteTeams.length || !state.parleysMatches.length) return;
+  let alerted = {};
+  try {
+    alerted = JSON.parse(localStorage.getItem(FAVORITE_ALERTED_KEY) || '{}') || {};
+  } catch (_) {}
+
+  const now = Date.now();
+  const todayStr = todayISO();
+  let changed = false;
+
+  state.parleysMatches.forEach((m) => {
+    if (!isMatchFavorite(m)) return;
+    const dt = new Date(m.date);
+    if (isNaN(dt.getTime())) return;
+    const matchDay = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const diffMs = dt.getTime() - now;
+    const alertId = `${m.id}_${matchDay}`;
+
+    if (!alerted[alertId] && (matchDay === todayStr || (diffMs > 0 && diffMs <= 2 * 3600000))) {
+      const hourStr = dt.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+      const msg = `${m.home} vs ${m.away} (${m.league}) inicia a las ${hourStr}`;
+      showToast(`⭐ Partido Favorito: ${msg}`);
+      pushParleyCenterNotification('⭐ Alerta Equipo Favorito', msg);
+      alerted[alertId] = now;
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    try {
+      localStorage.setItem(FAVORITE_ALERTED_KEY, JSON.stringify(alerted));
+    } catch (_) {}
+  }
+}
+
+// Sobrescribir píldoras de ligas con competiciones separadas + filtro rápido de favoritos
+renderDynamicLeaguePills = function () {
+  const bar = $('#league-filters');
+  if (!bar) return;
+
+  const counts = {};
+  let favCount = 0;
+  state.parleysMatches.forEach((m) => {
+    counts[m.league] = (counts[m.league] || 0) + 1;
+    if (isMatchFavorite(m)) favCount += 1;
+  });
+
+  const baseLeagues = [
+    'Eliminatorias CONMEBOL',
+    'Eliminatorias UEFA',
+    'Eliminatorias CONCACAF',
+    'Nations League UEFA',
+    'Nations League CONCACAF',
+    'Amistosos FIFA',
+    'Premier League',
+    'LaLiga',
+    'Serie A',
+    'Bundesliga',
+    'Ligue 1',
+    'Champions League',
+    'Europa League',
+    'Liga MX',
+    'Copa Libertadores'
+  ];
+
+  const allLeagueNames = Array.from(new Set([...Object.keys(counts), ...baseLeagues]));
+
+  bar.innerHTML = `
+    <button type="button" class="nav-pill ${state.selectedLeague === 'ALL' && !state.onlyFavoriteMatches ? 'active' : ''}" data-league="ALL">
+      Todas (${state.parleysMatches.length})
+    </button>
+    <button type="button" class="nav-pill ${state.onlyFavoriteMatches ? 'active' : ''}" data-toggle-fav-filter="1">
+      ⭐ Favoritos (${favCount})
+    </button>
+    ${allLeagueNames
+      .map((lg) => {
+        const cnt = counts[lg] || 0;
+        const active = !state.onlyFavoriteMatches && state.selectedLeague === lg ? 'active' : '';
+        return `<button type="button" class="nav-pill ${active}" data-league="${escapeHTML(lg)}">${escapeHTML(lg)}${cnt ? ` (${cnt})` : ''}</button>`;
+      })
+      .join('')}
+  `;
+};
+
+const _prevFilterParleyMatchesBlockC = filterParleyMatches;
+filterParleyMatches = function () {
+  const baseList = _prevFilterParleyMatchesBlockC();
+  if (!state.onlyFavoriteMatches) return baseList;
+  return baseList.filter((m) => isMatchFavorite(m));
+};
+
+function populateSlipAccountsSelect() {
+  const sel = $('#slip-account-select');
+  if (!sel) return;
+  const prevVal = sel.value;
+  const accounts = Array.isArray(state.accounts) ? state.accounts : [];
+
+  sel.innerHTML = `
+    <option value="">Solo seguimiento (sin descontar cuenta)</option>
+    ${accounts
+      .map(
+        (acc) =>
+          `<option value="${escapeHTML(String(acc.id))}">${escapeHTML(acc.name)} (${formatMoney(Number(acc.balance) || 0, acc.currency || 'HNL')})</option>`
+      )
+      .join('')}
+  `;
+
+  if (prevVal && accounts.some((a) => String(a.id) === String(prevVal))) {
+    sel.value = prevVal;
+  }
+}
+
+function recordTreasuryParleyMovement({ accountId, type, amount, currency, note }) {
+  if (!accountId || !Array.isArray(state.accounts)) return false;
+  const acc = state.accounts.find((a) => String(a.id) === String(accountId));
+  if (!acc) return false;
+
+  const numAmount = Number(amount) || 0;
+  if (numAmount <= 0) return false;
+
+  const accCur = acc.currency || 'HNL';
+  let finalAmount = numAmount;
+  if (typeof convertCurrency === 'function' && currency && currency !== accCur) {
+    finalAmount = Number(convertCurrency(numAmount, currency, accCur).toFixed(2));
+  }
+
+  acc.balance = Number(
+    ((Number(acc.balance) || 0) + (type === 'income' ? finalAmount : -finalAmount)).toFixed(2)
+  );
+
+  if (Array.isArray(state.transactions)) {
+    state.transactions.unshift({
+      id: `tx_parley_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      accountId: acc.id,
+      type,
+      category: 'Parleys & Deportes',
+      amount: finalAmount,
+      currency: accCur,
+      date: todayISO(),
+      note
+    });
+  }
+
+  if (typeof saveState === 'function') saveState();
+  if (typeof syncFinanceToSupabase === 'function') syncFinanceToSupabase();
+  if (typeof renderFinanceModule === 'function') renderFinanceModule();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  return true;
+}
+
+function registerCurrentSlipAsParley() {
+  if (!state.slip.length) {
+    showToast('Agrega al menos una selección a Tu Boleto.');
+    return;
+  }
+  const stake = parseFloat($('#slip-stake')?.value) || 0;
+  if (stake <= 0) {
+    showToast('Ingresa un monto de apuesta válido.');
+    return;
+  }
+
+  const currency = $('#slip-currency')?.value || 'HNL';
+  const accountId = $('#slip-account-select')?.value || '';
+  const totalOdd = Number(state.slip.reduce((acc, l) => acc * (Number(l.odd) || 1), 1).toFixed(2));
+  const payout = Number((stake * totalOdd).toFixed(2));
+
+  const legs = state.slip.map((l) => {
+    const m = state.parleysMatches.find((item) => String(item.id) === String(l.matchId));
+    return {
+      matchId: String(l.matchId),
+      matchLabel: l.matchLabel,
+      league: m?.league || '',
+      date: m?.date || '',
+      pick: l.pick,
+      pickLabel: l.pickLabel,
+      odd: Number(l.odd) || 1,
+      status: 'pending',
+      scoreText: ''
+    };
+  });
+
+  const ticket = {
+    id: `BRL-${Date.now().toString(36).toUpperCase()}`,
+    createdAt: new Date().toISOString(),
+    stake,
+    currency,
+    totalOdd,
+    potentialPayout: payout,
+    accountId,
+    status: 'pending',
+    settledAt: null,
+    legs
+  };
+
+  if (accountId) {
+    const linked = recordTreasuryParleyMovement({
+      accountId,
+      type: 'expense',
+      amount: stake,
+      currency,
+      note: `Apuesta Parley #${ticket.id} (${legs.length} sel. @ ${totalOdd}x)`
+    });
+    if (linked) {
+      showToast(`Boleto #${ticket.id} registrado y descontado de Tesorería.`);
+    }
+  } else {
+    showToast(`Boleto #${ticket.id} registrado para seguimiento.`);
+  }
+
+  state.placedParleys.unshift(ticket);
+  savePlacedParleys();
+  state.slip = [];
+  renderParleysModule();
+}
+
+function evaluatePickOutcome(pickCode, homeGoals, awayGoals) {
+  const h = Number(homeGoals);
+  const a = Number(awayGoals);
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
+  const total = h + a;
+
+  switch (pickCode) {
+    case '1':
+      return h > a ? 'won' : 'lost';
+    case 'X':
+      return h === a ? 'won' : 'lost';
+    case '2':
+      return a > h ? 'won' : 'lost';
+    case '1X':
+      return h >= a ? 'won' : 'lost';
+    case '12':
+      return h !== a ? 'won' : 'lost';
+    case 'X2':
+      return a >= h ? 'won' : 'lost';
+    case 'O15':
+      return total > 1.5 ? 'won' : 'lost';
+    case 'U15':
+      return total < 1.5 ? 'won' : 'lost';
+    case 'O25':
+      return total > 2.5 ? 'won' : 'lost';
+    case 'U25':
+      return total < 2.5 ? 'won' : 'lost';
+    case 'O35':
+      return total > 3.5 ? 'won' : 'lost';
+    case 'U35':
+      return total < 3.5 ? 'won' : 'lost';
+    case 'BTTS_Y':
+      return h > 0 && a > 0 ? 'won' : 'lost';
+    case 'BTTS_N':
+      return h === 0 || a === 0 ? 'won' : 'lost';
+    case 'DNB_1':
+      return h === a ? 'void' : h > a ? 'won' : 'lost';
+    case 'DNB_2':
+      return h === a ? 'void' : a > h ? 'won' : 'lost';
+    case 'C_1_O25':
+      return h > a && total > 2.5 ? 'won' : 'lost';
+    case 'C_1_BTTS':
+      return h > a && h > 0 && a > 0 ? 'won' : 'lost';
+    case 'C_2_O25':
+      return a > h && total > 2.5 ? 'won' : 'lost';
+    case 'C_2_BTTS':
+      return a > h && h > 0 && a > 0 ? 'won' : 'lost';
+    case 'C_1X_U35':
+      return h >= a && total < 3.5 ? 'won' : 'lost';
+    case 'C_X2_U35':
+      return a >= h && total < 3.5 ? 'won' : 'lost';
+    default:
+      break;
+  }
+
+  const mSlider = /^OU_(TOTAL|HOME|AWAY)_(\d+\.\d+)_(O|U)$/.exec(pickCode);
+  if (mSlider) {
+    const [, scope, lineStr, dir] = mSlider;
+    const line = parseFloat(lineStr);
+    const val = scope === 'HOME' ? h : scope === 'AWAY' ? a : total;
+    if (val === line) return 'void';
+    return dir === 'O' ? (val > line ? 'won' : 'lost') : (val < line ? 'won' : 'lost');
+  }
+
+  return null;
+}
+
+async function fetchFinalScoresFromESPN(pendingTickets) {
+  const resultsMap = { ...(state.parleyResultsCache || {}) };
+  const neededIds = new Set();
+  const dateStrings = new Set();
+  const leagueNames = new Set();
+
+  pendingTickets.forEach((t) => {
+    t.legs.forEach((l) => {
+      if (l.status === 'pending' && !resultsMap[l.matchId]) {
+        neededIds.add(String(l.matchId));
+        if (l.league) leagueNames.add(l.league);
+        if (l.date) {
+          const d = new Date(l.date);
+          if (!isNaN(d.getTime())) {
+            dateStrings.add(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`);
+          }
+        }
+      }
+    });
+  });
+
+  if (!neededIds.size) return resultsMap;
+
+  const targetLeagues = ESPN_LEAGUES.filter((lg) => !leagueNames.size || leagueNames.has(lg.name));
+  const queries = dateStrings.size ? Array.from(dateStrings).map((ds) => `?dates=${ds}`) : [''];
+
+  const requests = targetLeagues.flatMap((lg) =>
+    queries.map(async (q) => {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/scoreboard${q}`;
+      const data = await fetchJsonWithProxyFallback(url);
+      if (!data || !Array.isArray(data.events)) return;
+      data.events.forEach((ev) => {
+        const id = String(ev.id || '');
+        if (!neededIds.has(id)) return;
+        if (ev.status?.type?.state !== 'post') return;
+        const comp = ev.competitions?.[0];
+        const competitors = comp?.competitors || [];
+        const home = competitors.find((c) => c.homeAway === 'home') || competitors[0];
+        const away = competitors.find((c) => c.homeAway === 'away') || competitors[1];
+        if (!home || !away) return;
+        resultsMap[id] = {
+          home: Number(home.score ?? 0),
+          away: Number(away.score ?? 0)
+        };
+      });
+    })
+  );
+
+  await Promise.all(requests);
+  state.parleyResultsCache = resultsMap;
+  return resultsMap;
+}
+
+function finalizeTicketIfReady(ticket) {
+  if (ticket.status !== 'pending') return false;
+  if (ticket.legs.some((l) => l.status === 'lost')) {
+    ticket.status = 'lost';
+    ticket.settledAt = new Date().toISOString();
+    pushParleyCenterNotification('Boleto Perdido', `El boleto #${ticket.id} cerró como perdido.`);
+    return true;
+  }
+
+  if (ticket.legs.every((l) => l.status === 'won' || l.status === 'void')) {
+    const effectiveOdd = Number(
+      ticket.legs.reduce((acc, l) => acc * (l.status === 'void' ? 1 : Number(l.odd) || 1), 1).toFixed(2)
+    );
+    const finalPayout = Number((ticket.stake * effectiveOdd).toFixed(2));
+    ticket.totalOdd = effectiveOdd;
+    ticket.potentialPayout = finalPayout;
+    ticket.status = 'won';
+    ticket.settledAt = new Date().toISOString();
+
+    if (ticket.accountId) {
+      recordTreasuryParleyMovement({
+        accountId: ticket.accountId,
+        type: 'income',
+        amount: finalPayout,
+        currency: ticket.currency,
+        note: `Premio Parley Ganado #${ticket.id} (${effectiveOdd}x)`
+      });
+    }
+    showToast(`🎉 ¡Boleto #${ticket.id} GANADO! +${formatMoney(finalPayout, ticket.currency)}`);
+    pushParleyCenterNotification(
+      '🎉 ¡Parley Ganado!',
+      `Boleto #${ticket.id} liquidado: +${formatMoney(finalPayout, ticket.currency)}`
+    );
+    return true;
+  }
+  return false;
+}
+
+async function settlePendingParleys(silent = false) {
+  const pending = state.placedParleys.filter((t) => t.status === 'pending');
+  if (!pending.length) {
+    if (!silent) showToast('No tienes boletos pendientes por liquidar.');
+    return;
+  }
+
+  const scoresMap = await fetchFinalScoresFromESPN(pending);
+  let updatedAny = false;
+
+  pending.forEach((ticket) => {
+    ticket.legs.forEach((leg) => {
+      if (leg.status !== 'pending') return;
+      const res = scoresMap[String(leg.matchId)];
+      if (!res) return;
+      leg.scoreText = `${res.home}-${res.away}`;
+      const outcome = evaluatePickOutcome(leg.pick, res.home, res.away);
+      if (outcome) {
+        leg.status = outcome;
+        updatedAny = true;
+      }
+    });
+    if (finalizeTicketIfReady(ticket)) updatedAny = true;
+  });
+
+  if (updatedAny) {
+    savePlacedParleys();
+    renderParleysModule();
+    if (!silent) showToast('Boletos actualizados con marcadores oficiales de ESPN.');
+  } else if (!silent) {
+    showToast('Aún no hay marcadores finales nuevos para tus boletos pendientes.');
+  }
+}
+
+function computeParleyBankrollMetrics() {
+  const settled = state.placedParleys.filter((t) => t.status === 'won' || t.status === 'lost');
+  const won = settled.filter((t) => t.status === 'won');
+  const totalStaked = settled.reduce((acc, t) => acc + (Number(t.stake) || 0), 0);
+  const totalReturned = won.reduce((acc, t) => acc + (Number(t.potentialPayout) || 0), 0);
+  const netProfit = totalReturned - totalStaked;
+  const roi = totalStaked > 0 ? Number(((netProfit / totalStaked) * 100).toFixed(1)) : 0;
+  const winRate = settled.length > 0 ? Math.round((won.length / settled.length) * 100) : 0;
+
+  let streakCount = 0;
+  let streakType = '';
+  for (const t of settled) {
+    if (!streakType) {
+      streakType = t.status;
+      streakCount = 1;
+    } else if (t.status === streakType) {
+      streakCount += 1;
+    } else {
+      break;
+    }
+  }
+
+  const streakLabel = !streakType
+    ? 'Sin racha'
+    : `${streakCount} ${streakType === 'won' ? 'Ganado(s)' : 'Perdido(s)'}`;
+
+  return {
+    settledCount: settled.length,
+    wonCount: won.length,
+    totalStaked,
+    netProfit,
+    roi,
+    winRate,
+    streakLabel,
+    streakType
+  };
+}
+
+function renderParleyBankrollSection() {
+  const host = $('#parley-bankroll-section');
+  if (!host) return;
+
+  const m = computeParleyBankrollMetrics();
+  const netColor = m.netProfit >= 0 ? '#10b981' : '#f43f5e';
+  const streakColor = m.streakType === 'won' ? '#10b981' : m.streakType === 'lost' ? '#f43f5e' : 'var(--text-secondary)';
+
+  const favChipsHTML = state.favoriteTeams.length
+    ? state.favoriteTeams
+        .map(
+          (team) => `
+          <span class="glass-pill high-prob" style="display:inline-flex; align-items:center; gap:0.35rem;">
+            ★ ${escapeHTML(team)}
+            <button type="button" class="icon-btn" style="padding:0 0.25rem; height:auto; font-size:0.72rem;" data-fav-team="${escapeHTML(team)}">✕</button>
+          </span>`
+        )
+        .join('')
+    : '<span class="muted-text" style="font-size:0.78rem;">Pulsa la estrella (☆) junto a cualquier equipo para recibir alertas de partido.</span>';
+
+  const ticketsHTML = state.placedParleys.length
+    ? state.placedParleys
+        .slice(0, 12)
+        .map((t) => {
+          const badgeStyle =
+            t.status === 'won'
+              ? 'background:rgba(16,185,129,0.2); color:#34d399; border-color:rgba(16,185,129,0.4);'
+              : t.status === 'lost'
+              ? 'background:rgba(244,63,94,0.2); color:#fb7185; border-color:rgba(244,63,94,0.4);'
+              : '';
+          const statusLabel = t.status === 'won' ? 'GANADO' : t.status === 'lost' ? 'PERDIDO' : 'PENDIENTE';
+          const needsManual =
+            t.status === 'pending' && t.legs.some((l) => String(l.pick).startsWith('CUSTOM_'));
+
+          return `
+            <article class="glass-card" style="padding:0.85rem;">
+              <div class="bar-label-row">
+                <div>
+                  <strong>#${escapeHTML(t.id)}</strong>
+                  <span class="muted-text" style="font-size:0.74rem; margin-left:0.4rem;">
+                    ${new Date(t.createdAt).toLocaleDateString('es-HN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+                <span class="glass-pill" style="${badgeStyle}">${statusLabel}</span>
+              </div>
+              <ul class="glass-list" style="margin:0.45rem 0; max-height:145px;">
+                ${t.legs
+                  .map((l) => {
+                    const icon = l.status === 'won' ? '✅' : l.status === 'lost' ? '❌' : l.status === 'void' ? '➖' : '⏳';
+                    return `
+                      <li>
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                          ${icon} ${escapeHTML(l.matchLabel)} · <strong>${escapeHTML(l.pickLabel)}</strong>
+                          ${l.scoreText ? `<span class="glass-pill" style="font-size:0.66rem; padding:0.05rem 0.35rem;">${escapeHTML(l.scoreText)}</span>` : ''}
+                        </span>
+                        <span class="odd-val">${Number(l.odd).toFixed(2)}x</span>
+                      </li>`;
+                  })
+                  .join('')}
+              </ul>
+              <div class="bar-label-row" style="font-size:0.8rem;">
+                <span class="muted-text">
+                  Stake: <strong>${formatMoney(t.stake, t.currency)}</strong> · Cuota: <strong class="odd-val">${t.totalOdd}x</strong>
+                </span>
+                <span>
+                  Retorno: <strong style="color:${t.status === 'won' ? '#10b981' : 'var(--text-primary)'};">${formatMoney(t.potentialPayout, t.currency)}</strong>
+                </span>
+              </div>
+              <div style="display:flex; gap:0.4rem; justify-content:flex-end; margin-top:0.5rem; flex-wrap:wrap;">
+                ${
+                  needsManual
+                    ? `<button type="button" class="glass-btn" style="font-size:0.74rem;" data-manual-ticket-win="${escapeHTML(t.id)}">Marcar Ganado</button>
+                       <button type="button" class="glass-btn" style="font-size:0.74rem;" data-manual-ticket-loss="${escapeHTML(t.id)}">Marcar Perdido</button>`
+                    : ''
+                }
+                <button type="button" class="icon-btn" style="font-size:0.74rem;" data-delete-ticket="${escapeHTML(t.id)}">Eliminar</button>
+              </div>
+            </article>`;
+        })
+        .join('')
+    : '<p class="muted-text" style="font-size:0.82rem;">Aún no has registrado boletos. Arma tu combinación en Tu Boleto y pulsa Registrar.</p>';
+
+  host.innerHTML = `
+    <div class="glass-card">
+      <div class="widget-header" style="margin-bottom:0.65rem;">
+        <div>
+          <h3>Rendimiento, ROI y Tesorería</h3>
+          <p class="muted-text" style="font-size:0.78rem;">Liquidación automática con marcadores finales de ESPN</p>
+        </div>
+        <button type="button" class="glass-btn primary" id="settle-parleys-btn">Verificar Resultados</button>
+      </div>
+
+      <div class="bento-grid" style="grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:0.65rem; margin-bottom:0.85rem;">
+        <div class="glass-card" style="padding:0.7rem;">
+          <span class="muted-text" style="font-size:0.74rem;">ROI / Yield Real</span>
+          <div style="font-size:1.25rem; font-weight:800; color:${netColor};">${m.roi >= 0 ? '+' : ''}${m.roi}%</div>
+        </div>
+        <div class="glass-card" style="padding:0.7rem;">
+          <span class="muted-text" style="font-size:0.74rem;">Balance Neto</span>
+          <div style="font-size:1.25rem; font-weight:800; color:${netColor};">${m.netProfit >= 0 ? '+' : ''}${m.netProfit.toFixed(2)}</div>
+        </div>
+        <div class="glass-card" style="padding:0.7rem;">
+          <span class="muted-text" style="font-size:0.74rem;">Efectividad</span>
+          <div style="font-size:1.25rem; font-weight:800;">${m.winRate}% <span class="muted-text" style="font-size:0.76rem;">(${m.wonCount}/${m.settledCount})</span></div>
+        </div>
+        <div class="glass-card" style="padding:0.7rem;">
+          <span class="muted-text" style="font-size:0.74rem;">Racha Actual</span>
+          <div style="font-size:1.05rem; font-weight:800; color:${streakColor};">${escapeHTML(m.streakLabel)}</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.9rem;">
+        <div class="muted-text" style="font-size:0.76rem; font-weight:600; margin-bottom:0.35rem;">Equipos Favoritos con Alerta:</div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${favChipsHTML}</div>
+      </div>
+
+      <div class="bento-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:0.75rem;">
+        ${ticketsHTML}
+      </div>
+    </div>
+  `;
+}
+
+// Envolver renderParleysModule para inyectar estrellas de favoritos y panel de ROI/Boletos
+const _prevRenderParleysBlockC = renderParleysModule;
+renderParleysModule = function () {
+  _prevRenderParleysBlockC();
+  populateSlipAccountsSelect();
+
+  if (!state.activeMatchDetailId) {
+    const matches = filterParleyMatches();
+    const cards = $$('#matches-list-grid .match-card');
+    cards.forEach((card, idx) => {
+      const m = matches[idx];
+      if (!m) return;
+      const titleRow = card.children[1];
+      if (!titleRow || titleRow.dataset.favInjected) return;
+      titleRow.dataset.favInjected = '1';
+
+      const homeFav = isTeamFavorite(m.home);
+      const awayFav = isTeamFavorite(m.away);
+      const recText =
+        m.homeRecord || m.awayRecord
+          ? `<span class="muted-text" style="font-size:0.72rem;">(${escapeHTML(m.homeRecord || '-')} vs ${escapeHTML(m.awayRecord || '-')})</span>`
+          : '';
+
+      titleRow.innerHTML = `
+        <button type="button" class="icon-btn" style="padding:0.05rem 0.3rem; height:auto; color:${homeFav ? '#facc15' : 'inherit'};" title="Favorito: ${escapeHTML(m.home)}" data-fav-team="${escapeHTML(m.home)}">${homeFav ? '★' : '☆'}</button>
+        <span>${escapeHTML(m.home)}</span>
+        <span class="muted-text">vs</span>
+        <span>${escapeHTML(m.away)}</span>
+        <button type="button" class="icon-btn" style="padding:0.05rem 0.3rem; height:auto; color:${awayFav ? '#facc15' : 'inherit'};" title="Favorito: ${escapeHTML(m.away)}" data-fav-team="${escapeHTML(m.away)}">${awayFav ? '★' : '☆'}</button>
+        ${recText}
+      `;
+    });
+  }
+
+  renderParleyBankrollSection();
+};
+
+// Envolver loadParleys para cachear recent_results, disparar alertas y liquidar automáticamente
+const _prevLoadParleysBlockC = loadParleys;
+loadParleys = async function () {
+  await _prevLoadParleysBlockC();
+  try {
+    const resp = await fetch(`./data/parleys.json?t=${Date.now()}`);
+    if (resp.ok) {
+      const payload = await resp.json();
+      if (payload.recent_results && typeof payload.recent_results === 'object') {
+        state.parleyResultsCache = { ...state.parleyResultsCache, ...payload.recent_results };
+      }
+    }
+  } catch (_) {}
+
+  checkFavoriteTeamsAlerts();
+  await settlePendingParleys(true);
+};
+
+// Delegación de eventos del Bloque C
+document.addEventListener(
+  'click',
+  (e) => {
+    const favBtn = e.target.closest('[data-fav-team]');
+    if (favBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toggleFavoriteTeam(favBtn.dataset.favTeam);
+      return;
+    }
+
+    if (e.target.closest('[data-toggle-fav-filter]')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.onlyFavoriteMatches = !state.onlyFavoriteMatches;
+      if (state.onlyFavoriteMatches) state.selectedLeague = 'ALL';
+      renderParleysModule();
+      return;
+    }
+
+    const lgBtn = e.target.closest('#league-filters [data-league]');
+    if (lgBtn) {
+      state.onlyFavoriteMatches = false;
+    }
+
+    if (e.target.closest('#place-parley-btn')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      registerCurrentSlipAsParley();
+      return;
+    }
+
+    if (e.target.closest('#settle-parleys-btn')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      settlePendingParleys(false);
+      return;
+    }
+
+    const winBtn = e.target.closest('[data-manual-ticket-win]');
+    if (winBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ticket = state.placedParleys.find((t) => t.id === winBtn.dataset.manualTicketWin);
+      if (ticket && ticket.status === 'pending') {
+        ticket.legs.forEach((l) => {
+          if (l.status === 'pending') l.status = 'won';
+        });
+        finalizeTicketIfReady(ticket);
+        savePlacedParleys();
+        renderParleysModule();
+      }
+      return;
+    }
+
+    const lossBtn = e.target.closest('[data-manual-ticket-loss]');
+    if (lossBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ticket = state.placedParleys.find((t) => t.id === lossBtn.dataset.manualTicketLoss);
+      if (ticket && ticket.status === 'pending') {
+        ticket.legs.forEach((l) => {
+          if (l.status === 'pending') l.status = 'lost';
+        });
+        finalizeTicketIfReady(ticket);
+        savePlacedParleys();
+        renderParleysModule();
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-delete-ticket]');
+    if (delBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const id = delBtn.dataset.deleteTicket;
+      state.placedParleys = state.placedParleys.filter((t) => t.id !== id);
+      savePlacedParleys();
+      renderParleysModule();
+      showToast(`Boleto #${id} eliminado del historial.`);
+    }
+  },
+  true
+);

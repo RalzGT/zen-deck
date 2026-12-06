@@ -230,17 +230,18 @@ def fetch_odds_api_fallback_matches(odds_key, league_name, api_key, now_utc):
 
 
 def fetch_league_scoreboard(slug, league_name, date_range, bookmaker_lookup):
-    """Retorna (upcoming_matches, completed_results, ok_flag)."""
+    """Retorna (upcoming_matches, completed_results, completed_scores, ok_flag)."""
     urls = [
         f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={date_range}",
         f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={date_range}",
     ]
     data = fetch_json_with_retries(urls, timeout=15, retries=3)
     if not isinstance(data, dict):
-        return [], {}, False
+        return [], {}, {}, False
 
     matches = []
     completed = {}
+    completed_scores = {}
 
     for ev in data.get("events", []):
         ev_id = str(ev.get("id", ""))
@@ -263,6 +264,12 @@ def fetch_league_scoreboard(slug, league_name, date_range, bookmaker_lookup):
                 outcome = "1" if h_score > a_score else ("2" if a_score > h_score else "X")
                 if ev_id:
                     completed[ev_id] = outcome
+                    completed_scores[ev_id] = {
+                        "home": h_score,
+                        "away": a_score,
+                        "outcome": outcome,
+                        "league": league_name,
+                    }
             except (ValueError, TypeError):
                 pass
             continue
@@ -345,7 +352,7 @@ def fetch_league_scoreboard(slug, league_name, date_range, bookmaker_lookup):
             }
         )
 
-    return matches, completed, True
+    return matches, completed, completed_scores, True
 
 
 def update_accuracy_history(history_data, current_matches, completed_map):
@@ -484,6 +491,7 @@ def main():
 
     all_matches = []
     all_completed = {}
+    all_completed_scores = {}
     seen_ids = set()
     from concurrent.futures import ThreadPoolExecutor
 
@@ -503,8 +511,9 @@ def main():
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(_fetch_one, LEAGUES))
 
-    for lg, (lg_matches, lg_completed, ok) in results:
+    for lg, (lg_matches, lg_completed, lg_scores, ok) in results:
         all_completed.update(lg_completed)
+        all_completed_scores.update(lg_scores)
 
         if not ok and odds_api_key and lg.get("odds_key"):
             fb_matches, fb_ok = fetch_odds_api_fallback_matches(lg["odds_key"], lg["name"], odds_api_key, now_utc)
@@ -534,6 +543,11 @@ def main():
 
     hn_time = now_utc - timedelta(hours=6)
 
+    merged_results = {**(prev_payload.get("recent_results") or {}), **all_completed_scores}
+    if len(merged_results) > 300:
+        keep_keys = list(merged_results.keys())[-300:]
+        merged_results = {k: merged_results[k] for k in keep_keys}
+
     # Si todas las fuentes fallaron y hay respaldo previo, preservar respaldo marcado como stale
     if not all_matches and prev_payload.get("matches"):
         payload = {
@@ -542,6 +556,7 @@ def main():
             "stale_since": prev_payload.get("updated_at", hn_time.strftime("%d/%m/%Y, %I:%M %p")),
             "failed_leagues": failed_leagues,
             "league_stats": history_data.get("league_stats", {}),
+            "recent_results": merged_results,
         }
     else:
         all_matches.sort(key=lambda x: x.get("date", ""))
@@ -556,8 +571,8 @@ def main():
             "recommended_parleys": packs,
             "auto_parleys": packs,
             "league_stats": history_data.get("league_stats", {}),
+            "recent_results": merged_results,
         }
-
     # Validación final de esquema antes de guardar
     assert isinstance(payload["matches"], list)
     assert isinstance(payload["auto_parleys"], list)
