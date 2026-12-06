@@ -47,13 +47,80 @@
   --font-mono: var(--zd-font-mono);
 }
 
-/* Acento dinámico coherente por módulo */
-body[data-module-theme="dashboard"] { --ac: #7C9CFF; }
-body[data-module-theme="life"]      { --ac: #5EE3C0; }
-body[data-module-theme="finance"]   { --ac: #7C9CFF; }
-body[data-module-theme="parleys"]   { --ac: #8FA8FF; }
-body[data-module-theme="gaming"]    { --ac: #5EE3C0; }
-body[data-module-theme="snippets"]  { --ac: #7C9CFF; }
+/* Acento y Mesh Gradient dinámico propio por módulo */
+body[data-module-theme="dashboard"] {
+  --ac: #7C9CFF;
+  --zd-mesh: radial-gradient(640px circle at 86% 6%, rgba(124, 156, 255, 0.14), transparent 58%),
+             radial-gradient(520px circle at 14% 88%, rgba(61, 214, 176, 0.08), transparent 60%);
+}
+body[data-module-theme="life"] {
+  --ac: #5EE3C0;
+  --zd-mesh: radial-gradient(660px circle at 84% 8%, rgba(94, 227, 192, 0.16), transparent 58%),
+             radial-gradient(500px circle at 18% 85%, rgba(56, 189, 248, 0.09), transparent 60%);
+}
+body[data-module-theme="finance"] {
+  --ac: #38BDF8;
+  --zd-mesh: radial-gradient(660px circle at 85% 6%, rgba(56, 189, 248, 0.16), transparent 58%),
+             radial-gradient(520px circle at 15% 86%, rgba(94, 227, 192, 0.10), transparent 60%);
+}
+body[data-module-theme="parleys"] {
+  --ac: #F59E0B;
+  --zd-mesh: radial-gradient(660px circle at 86% 6%, rgba(245, 158, 11, 0.15), transparent 58%),
+             radial-gradient(520px circle at 16% 86%, rgba(124, 156, 255, 0.10), transparent 60%);
+}
+body[data-module-theme="gaming"] {
+  --ac: #A78BFA;
+  --zd-mesh: radial-gradient(660px circle at 85% 7%, rgba(167, 139, 250, 0.17), transparent 58%),
+             radial-gradient(520px circle at 16% 85%, rgba(94, 227, 192, 0.10), transparent 60%);
+}
+body[data-module-theme="snippets"] {
+  --ac: #34D399;
+  --zd-mesh: radial-gradient(660px circle at 85% 7%, rgba(52, 211, 153, 0.15), transparent 58%),
+             radial-gradient(520px circle at 15% 86%, rgba(99, 102, 241, 0.10), transparent 60%);
+}
+
+/* Modo Claro (Light Mode) */
+body[data-theme="light"] {
+  --zd-bg-canvas: #F3F6FC;
+  --zd-bg-surface: #FFFFFF;
+  --zd-bg-elevated: #E9EFFB;
+  --zd-bg-nav-mobile: #FFFFFF;
+  --zd-border: #D7E1F2;
+  --zd-border-dashed: #B8C7E4;
+  --zd-text-primary: #0F172A;
+  --zd-text-secondary: #475569;
+  --zd-text-pill: #334155;
+  --zd-accent-ink: #FFFFFF;
+  --bg-base: #F3F6FC;
+  --surface-glass: #FFFFFF;
+  --surface-glass-hover: #F8FAFC;
+  --border-glass: #D7E1F2;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+}
+
+body[data-theme="light"] .zd-sidebar {
+  background: rgba(255, 255, 255, 0.88) !important;
+}
+
+body[data-theme="light"] .glass-card,
+body[data-theme="light"] .widget-card,
+body[data-theme="light"] .module-banner-card,
+body[data-theme="light"] .parleys-header-card,
+body[data-theme="light"] .slip-card,
+body[data-theme="light"] .match-card,
+body[data-theme="light"] .auto-parley-card,
+body[data-theme="light"] .catra-boost-card,
+body[data-theme="light"] .modal-card,
+body[data-theme="light"] .auth-card {
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.12) !important;
+}
+
+body[data-theme="light"] .glass-list li,
+body[data-theme="light"] .odd-chip {
+  background: rgba(241, 245, 253, 0.92) !important;
+}
 
 /* Base global, selección y scrollbars */
 ::selection {
@@ -1456,4 +1523,133 @@ body.layout-locked .resize-btn {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ==========================================================================
+   UPGRADES ESTÉTICOS: MESH, SPOTLIGHT LINEAR, TILT 3D, SKELETONS, VIEW TRANSITIONS Y SWIPE
+   ========================================================================== */
+
+/* 1. Mesh gradient dinámico en el lienzo principal */
+.app-shell.zd-shell {
+  background-image: var(--zd-mesh, none) !important;
+  transition: background-image 0.55s ease;
+}
+
+/* 2. Spotlight mejorado (foco radial siguiendo --mx / --my con tinte del módulo) */
+.zen-widget::after,
+.match-card::after,
+.auto-parley-card::after,
+.catra-boost-card::after,
+.slip-card::after,
+.module-banner-card::after,
+.parleys-header-card::after {
+  background:
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ac, #7C9CFF) 18%, transparent), transparent 62%),
+    linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.07) 50%, transparent 58%) 150% 0 / 250% 100% no-repeat !important;
+}
+
+/* 3. Tilt 3D suave en tarjetas de escritorio (se desactiva al arrastrar) */
+@media (hover: hover) and (pointer: fine) {
+  .zen-widget:not(.dragging),
+  .match-card,
+  .auto-parley-card,
+  .catra-boost-card {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .zen-widget:not(.dragging):hover,
+  .match-card:hover,
+  .auto-parley-card:hover,
+  .catra-boost-card:hover {
+    transform: perspective(950px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) !important;
+  }
+}
+
+/* 4. Skeleton Screens con shimmer */
+@keyframes zd-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.zd-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(124, 156, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: zd-shimmer 1.45s ease-in-out infinite;
+}
+
+.zd-skeleton-line {
+  height: 13px;
+  margin-bottom: 10px;
+  border-radius: 7px;
+}
+
+.zd-skeleton-line.w-60 { width: 60%; }
+.zd-skeleton-line.w-80 { width: 80%; }
+.zd-skeleton-line.w-40 { width: 40%; }
+
+/* 5. View Transitions API suave entre módulos */
+::view-transition-old(root) {
+  animation: zd-vt-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: zd-vt-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes zd-vt-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes zd-vt-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 6. Barras de progreso animadas */
+.prob-bar-fill {
+  animation: grow 0.75s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* 7. Bottom Sheet nativo en iPhone y gestos Swipe en filas */
+@media (max-width: 960px) {
+  #mobile-more-sheet {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  #mobile-more-sheet .mobile-sheet-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 12px 18px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    margin: 0 !important;
+    transform: translateY(var(--sheet-dy, 0px));
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #mobile-more-sheet .mobile-sheet-card::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--zd-border-dashed);
+    margin: 0 auto 12px;
+  }
+}
+
+.zd-swipe-item {
+  position: relative;
+  touch-action: pan-y;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }

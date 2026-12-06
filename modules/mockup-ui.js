@@ -435,16 +435,143 @@
     shell.prepend(o1);
   }
 
-  function bindCardSpotlight() {
+function bindCardSpotlight() {
     const cardSelector = '.zen-widget, .match-card, .auto-parley-card, .catra-boost-card, .slip-card, .module-banner-card, .parleys-header-card';
+    let lastCard = null;
+
     document.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       const card = e.target.closest(cardSelector);
-      if (!card) return;
+      if (lastCard && lastCard !== card) {
+        lastCard.style.removeProperty('--rx');
+        lastCard.style.removeProperty('--ry');
+      }
+      lastCard = card;
+      if (!card || card.classList.contains('dragging')) return;
+
       const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
-      card.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      card.style.setProperty('--mx', `${Math.round(x)}px`);
+      card.style.setProperty('--my', `${Math.round(y)}px`);
+
+      // Tilt 3D sutil (máximo ±2.2 grados)
+      const px = (x / Math.max(1, rect.width)) - 0.5;
+      const py = (y / Math.max(1, rect.height)) - 0.5;
+      card.style.setProperty('--rx', `${(-py * 4.4).toFixed(2)}deg`);
+      card.style.setProperty('--ry', `${(px * 4.4).toFixed(2)}deg`);
     }, { passive: true });
+  }
+
+  function initThemeToggle() {
+    if (window.__zdThemeBound) return;
+    window.__zdThemeBound = true;
+
+    const applyTheme = (mode) => {
+      document.body.setAttribute('data-theme', mode);
+      localStorage.setItem('zd_color_theme', mode);
+    };
+
+    const saved = localStorage.getItem('zd_color_theme') || 'dark';
+    applyTheme(saved);
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#zd-theme-toggle-btn')) return;
+      const next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      if (typeof showToast === 'function') {
+        showToast(next === 'light' ? 'Modo claro activado' : 'Modo oscuro activado');
+      }
+    });
+  }
+
+  function injectInitialSkeletons() {
+    if (typeof state !== 'undefined' && state.hydrationComplete) return;
+    ['#zd-tu-dia-list', '#zd-unified-inbox-list'].forEach((sel) => {
+      const box = document.querySelector(sel);
+      if (box && !box.children.length) {
+        box.innerHTML = `
+          <div class="zd-skeleton zd-skeleton-line w-80"></div>
+          <div class="zd-skeleton zd-skeleton-line w-60"></div>
+          <div class="zd-skeleton zd-skeleton-line w-40"></div>
+        `;
+      }
+    });
+  }
+
+  function initMobileSheetAndSwipes() {
+    if (window.__zdTouchGesturesBound) return;
+    window.__zdTouchGesturesBound = true;
+
+    // 1. Arrastre hacia abajo para cerrar el Bottom Sheet en iPhone
+    const sheet = document.getElementById('mobile-more-sheet');
+    const card = sheet?.querySelector('.mobile-sheet-card');
+    if (sheet && card) {
+      let startY = 0;
+      let deltaY = 0;
+      card.addEventListener('touchstart', (e) => {
+        if (card.scrollTop > 0) return;
+        startY = e.touches[0].clientY;
+        deltaY = 0;
+        card.style.transition = 'none';
+      }, { passive: true });
+
+      card.addEventListener('touchmove', (e) => {
+        if (!startY) return;
+        deltaY = Math.max(0, e.touches[0].clientY - startY);
+        card.style.setProperty('--sheet-dy', `${deltaY}px`);
+      }, { passive: true });
+
+      card.addEventListener('touchend', () => {
+        card.style.transition = '';
+        if (deltaY > 95) {
+          sheet.classList.add('hidden');
+        }
+        card.style.removeProperty('--sheet-dy');
+        startY = 0;
+        deltaY = 0;
+      });
+    }
+
+    // 2. Swipe horizontal en tareas para completar rápido en móvil
+    let swipeEl = null;
+    let sx = 0;
+    let sy = 0;
+    let dx = 0;
+
+    document.addEventListener('touchstart', (e) => {
+      const row = e.target.closest('#todo-list li, .zd-inbox-item');
+      if (!row) return;
+      swipeEl = row;
+      swipeEl.classList.add('zd-swipe-item');
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      dx = 0;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!swipeEl) return;
+      const curX = e.touches[0].clientX - sx;
+      const curY = e.touches[0].clientY - sy;
+      if (Math.abs(curY) > Math.abs(curX)) return;
+      dx = Math.max(-90, Math.min(90, curX));
+      swipeEl.style.transform = `translateX(${dx}px)`;
+    }, { passive: true });
+
+    document.addEventListener('touchend', () => {
+      if (!swipeEl) return;
+      const target = swipeEl;
+      target.style.transform = '';
+      if (dx > 68) {
+        const cb = target.querySelector('input[type="checkbox"]');
+        if (cb) cb.click();
+      } else if (dx < -68) {
+        const del = target.querySelector('.icon-btn, button');
+        if (del) del.click();
+      }
+      swipeEl = null;
+      dx = 0;
+    });
   }
 
   function syncNotificationBadge() {
@@ -616,6 +743,9 @@
 
     ensureAmbientOrbs();
     initSidebarToggle();
+    initThemeToggle();
+    injectInitialSkeletons();
+    initMobileSheetAndSwipes();
     ensureWidgetResizeButtons();
     bindCardSpotlight();
     bindNavigationAndActions();

@@ -974,28 +974,39 @@ function enterGuestRoomMode(roomCode) {
    6. NAVEGACIÓN DE MÓDULOS, DRAG & DROP Y GESTOR DE WIDGETS
    ========================================================================== */
 function switchModule(targetId) {
-  const modMap = { 'life-module': 'life', 'finance-module': 'finance', 'parleys-module': 'parleys', 'gaming-module': 'gaming', 'snippets-module': 'snippets' };
-  if (modMap[targetId]) ensureZenModule(modMap[targetId]);
-  state.activeModule = targetId;
-  $$('.module-nav .nav-pill').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.target === targetId);
-  });
+  const applySwitch = () => {
+    const modMap = { 'life-module': 'life', 'finance-module': 'finance', 'parleys-module': 'parleys', 'gaming-module': 'gaming', 'snippets-module': 'snippets' };
+    if (modMap[targetId]) ensureZenModule(modMap[targetId]);
+    state.activeModule = targetId;
+    $$('.module-nav .nav-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.target === targetId);
+    });
 
-  $$('.module-stack').forEach((sec) => {
-    const isTarget = sec.id === targetId;
-    sec.classList.toggle('hidden', !isTarget);
-    if (isTarget) {
-      sec.classList.remove('module-enter');
-      void sec.offsetWidth;
-      sec.classList.add('module-enter');
-      applyWidgetStagger(sec);
+    $$('.module-stack').forEach((sec) => {
+      const isTarget = sec.id === targetId;
+      sec.classList.toggle('hidden', !isTarget);
+      if (isTarget) {
+        sec.classList.remove('module-enter');
+        void sec.offsetWidth;
+        sec.classList.add('module-enter');
+        applyWidgetStagger(sec);
+      }
+    });
+
+    const theme = MODULE_THEMES[targetId] || 'dashboard';
+    document.body.setAttribute('data-module-theme', theme);
+    if (typeof saveLastVisitedModule === 'function') {
+      saveLastVisitedModule(targetId);
     }
-  });
+  };
 
-  const theme = MODULE_THEMES[targetId] || 'dashboard';
-  document.body.setAttribute('data-module-theme', theme);
-  if (typeof saveLastVisitedModule === 'function') {
-    saveLastVisitedModule(targetId);
+  if (
+    document.startViewTransition &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    document.startViewTransition(() => applySwitch());
+  } else {
+    applySwitch();
   }
 }
 
