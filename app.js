@@ -105,7 +105,9 @@ const MODULE_THEMES = {
   'dashboard-module': 'dashboard',
   'life-module': 'life',
   'finance-module': 'finance',
-  'parleys-module': 'parleys'
+  'parleys-module': 'parleys',
+  'gaming-module': 'gaming',
+  'snippets-module': 'snippets'
 };
 
 /* ==========================================================================

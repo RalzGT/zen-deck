@@ -182,14 +182,16 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
           </button>
 
-          <button type="button" id="zd-theme-toggle-btn" class="zd-icon-square" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro/oscuro">
+  <button type="button" id="zd-theme-toggle-btn" class="zd-icon-square" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro/oscuro">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           </button>
 
-          <button type="button" id="zd-new-action-btn" class="zd-btn-primary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Nuevo</span>
+          <button type="button" id="zd-notifications-btn" class="zd-icon-square" title="Centro de notificaciones" aria-label="Centro de notificaciones">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>
+            <span id="zd-notif-badge" class="zd-notif-count hidden">0</span>
           </button>
+
+          <button type="button" id="zd-new-action-btn" class="zd-btn-primary">
 
           <!-- Botones ocultos para mantener compatibilidad 100% con app.js y ux-assistant.js -->
           <div class="hidden">
@@ -208,11 +210,18 @@
          MÓDULO 1: PANEL PRINCIPAL (9 WIDGETS + CUSTOM)
          ========================================== -->
     <section id="dashboard-module" class="module-stack">
-      <div class="bento-grid module-dropzone zd-bento-12">
+      <div class="zd-presets-bar" style="margin-bottom: 14px;">
+        <div class="zd-presets-group">
+          <span class="zd-section-label" style="margin-right: 4px;">Vista rápida:</span>
+          <button type="button" class="zd-preset-chip active" data-preset-name="default">General</button>
+          <button type="button" class="zd-preset-chip" data-preset-name="trabajo">Trabajo</button>
+          <button type="button" class="zd-preset-chip" data-preset-name="casa">Casa</button>
+          <button type="button" class="zd-preset-chip" data-preset-name="finde">Fin de semana</button>
+        </div>
+        <button type="button" id="zd-save-current-preset-btn" class="glass-btn" style="padding: 6px 12px; font-size: 12px;">Guardar distribución actual</button>
+      </div>
 
-        <!-- 1. TU DÍA (Span 5) -->
-        <article class="glass-card widget-card zen-widget zd-span-5" draggable="true" data-widget-id="pulse" data-widget-title="Tu día" data-default-size="1x1">
-          <div class="widget-header">
+      <div class="bento-grid module-dropzone zd-bento-12">          <div class="widget-header">
             <h3 class="zd-section-label">Tu día</h3>
             <span id="pulse-next-event" class="zd-muted" style="max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Agenda activa</span>
           </div>
@@ -320,9 +329,23 @@
             <div id="zd-quincena-bar" class="prob-bar-fill" style="width:62%;"></div>
           </div>
 
+          <!-- 5B. GASTO DEL DÍA VS. PRESUPUESTO (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="daily-budget" data-widget-title="Gasto del día vs. presupuesto" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Gasto de hoy</h3>
+            <span id="zd-daily-budget-badge" class="zd-pill zd-pill-success">Dentro de meta</span>
+          </div>
+
+          <div id="zd-daily-spent-val" style="font: 600 30px var(--zd-font-display);">L 0</div>
+          <div id="zd-daily-budget-sub" class="zd-muted">Presupuesto diario: L 500 · Disponible: L 500</div>
+
+          <div class="prob-bar-bg" style="margin-top:auto;">
+            <div id="zd-daily-budget-bar" class="prob-bar-fill" style="width:0%;"></div>
+          </div>
+
           <div class="zd-row zd-muted">
-            <span id="zd-quincena-days">Faltan 11 días</span>
-            <span id="zd-quincena-pct">62 % disponible</span>
+            <span id="zd-daily-tx-count">0 movimientos hoy</span>
+            <span id="zd-daily-budget-pct">0 % usado</span>
           </div>
         </article>
 
@@ -1510,11 +1533,39 @@
             <option value="gaming-module">Gaming &amp; Co-Op</option>
             <option value="snippets-module">Bitácora &amp; Snippets</option>
             <option value="last">Último módulo visitado</option>
+         </select>
+        </div>
+        <div class="appearance-control-row" style="margin-top:0.55rem; padding-top:0.55rem; border-top:1px solid var(--border-glass);">
+          <label for="zd-setting-currency">Moneda base</label>
+          <select id="zd-setting-currency" class="widget-size-select" style="min-width: 195px;">
+            <option value="HNL">HNL — Lempira (L)</option>
+            <option value="USD">USD — Dólar ($)</option>
+            <option value="EUR">EUR — Euro (€)</option>
+            <option value="MXN">MXN — Peso Mexicano ($)</option>
           </select>
         </div>
+        <div class="appearance-control-row" style="margin-top:0.45rem;">
+          <label for="zd-setting-locale">Idioma y región</label>
+          <select id="zd-setting-locale" class="widget-size-select" style="min-width: 195px;">
+            <option value="es-HN">Español (Honduras)</option>
+            <option value="es-MX">Español (México / Latam)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </div>
+        <div class="appearance-control-row" style="margin-top:0.45rem;">
+          <label for="zd-setting-date-format">Formato de fecha</label>
+          <select id="zd-setting-date-format" class="widget-size-select" style="min-width: 195px;">
+            <option value="dd/MM/yyyy">DD/MM/AAAA (06/12/2026)</option>
+            <option value="MM/dd/yyyy">MM/DD/AAAA (12/06/2026)</option>
+            <option value="yyyy-MM-dd">AAAA-MM-DD (2026-12-06)</option>
+          </select>
+        </div>
+        <div class="appearance-control-row" style="margin-top:0.45rem;">
+          <label for="zd-setting-daily-budget">Presupuesto diario (moneda base)</label>
+          <input type="number" id="zd-setting-daily-budget" min="0" step="50" value="500" style="width: 140px; padding: 6px 10px;" />
+        </div>
       </div>
-      <h4 style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); margin-bottom: 0.4rem;">
-        Módulos Visibles
+      <h4 style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); margin-bottom: 0.4rem;">        Módulos Visibles
       </h4>
       <ul id="layout-modules-list" class="glass-list" style="margin-bottom: 0.9rem;"></ul>
 
@@ -1805,7 +1856,27 @@
       </div>
     </div>
   </div>
-
+  <!-- MODAL CENTRO DE NOTIFICACIONES CON HISTORIAL -->
+  <div id="zd-notif-center-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Centro de notificaciones">
+    <div class="glass-card modal-card" style="max-width: 560px; max-height: 82vh; display:flex; flex-direction:column;">
+      <div class="widget-header" style="margin-bottom: 0.65rem;">
+        <h3>Centro de Notificaciones</h3>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" id="zd-notif-mark-all-btn" class="glass-btn" style="padding:4px 10px; font-size:12px;">Marcar leídas</button>
+          <button type="button" id="zd-notif-clear-btn" class="glass-btn" style="padding:4px 10px; font-size:12px;">Limpiar</button>
+          <button type="button" id="zd-close-notif-modal-btn" class="icon-btn hover-glass">✕</button>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:0.75rem;">
+        <button type="button" class="zd-pill active" data-notif-filter="ALL" style="cursor:pointer;">Todas</button>
+        <button type="button" class="zd-pill zd-pill-outline" data-notif-filter="automation_error" style="cursor:pointer;">Alertas sistema</button>
+        <button type="button" class="zd-pill zd-pill-outline" data-notif-filter="finance" style="cursor:pointer;">Finanzas</button>
+        <button type="button" class="zd-pill zd-pill-outline" data-notif-filter="parleys" style="cursor:pointer;">Parleys</button>
+        <button type="button" class="zd-pill zd-pill-outline" data-notif-filter="life" style="cursor:pointer;">Vida</button>
+      </div>
+      <div id="zd-notif-history-list" style="display:flex; flex-direction:column; gap:10px; overflow-y:auto; padding-right:4px;"></div>
+    </div>
+  </div>
   <!-- MODAL DE TOUR GUIADO EN 4 PASOS -->
   <div id="guided-tour-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Guía rápida">
     <div class="glass-card modal-card" style="max-width:460px;">

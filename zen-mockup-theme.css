@@ -355,12 +355,15 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   flex-direction: column;
   gap: 6px;
   box-sizing: border-box;
+  z-index: 30;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, visibility 0.22s ease;
+}
+
 body.zd-sidebar-collapsed .zd-sidebar {
   transform: translateX(-100%) !important;
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
-}
 }
 
 .zd-brand {
@@ -1652,4 +1655,150 @@ body.layout-locked .resize-btn {
   position: relative;
   touch-action: pan-y;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+/* ==========================================================================
+   CORRECCIÓN INTEGRAL MODO CLARO (LIGHT MODE) + FASE 2 BLOQUE A
+   ========================================================================== */
+body[data-theme="light"] .zd-sidebar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-right: 1px solid #D7E1F2 !important;
+}
+
+body[data-theme="light"] .zd-sidebar-nav .nav-pill {
+  color: #475569 !important;
+}
+
+body[data-theme="light"] .zd-sidebar-nav .nav-pill:hover {
+  background: #EEF3FC !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] .zd-sidebar-nav .nav-pill.active {
+  background: #E2EBFC !important;
+  color: #0F172A !important;
+  box-shadow: inset 0 0 0 1px #BFD0F2, 0 8px 20px -12px rgba(59, 130, 246, 0.35) !important;
+}
+
+body[data-theme="light"] .zd-sync-card,
+body[data-theme="light"] .nested-glass-card,
+body[data-theme="light"] .slip-summary-box,
+body[data-theme="light"] .roulette-stage,
+body[data-theme="light"] .squad-result-box,
+body[data-theme="light"] .focus-task-box,
+body[data-theme="light"] .focus-ambient-box,
+body[data-theme="light"] .glass-list li,
+body[data-theme="light"] .seg-control,
+body[data-theme="light"] .odd-chip,
+body[data-theme="light"] input[type="text"],
+body[data-theme="light"] input[type="number"],
+body[data-theme="light"] input[type="email"],
+body[data-theme="light"] input[type="password"],
+body[data-theme="light"] input[type="date"],
+body[data-theme="light"] input[type="datetime-local"],
+body[data-theme="light"] input[type="time"],
+body[data-theme="light"] input[type="url"],
+body[data-theme="light"] input[type="search"],
+body[data-theme="light"] select,
+body[data-theme="light"] textarea {
+  background: #F4F7FE !important;
+  border-color: #D7E1F2 !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] .seg-btn.active,
+body[data-theme="light"] .glass-btn,
+body[data-theme="light"] .zd-icon-square,
+body[data-theme="light"] .zd-search-trigger {
+  background: #FFFFFF !important;
+  border-color: #CBD7EE !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] .glass-btn:hover,
+body[data-theme="light"] .zd-icon-square:hover {
+  background: #E9EFFB !important;
+}
+
+body[data-theme="light"] .zd-main::before {
+  background: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px) 0 0 / 22px 22px;
+}
+
+/* Barra de Diseños Guardados en Panel Principal */
+.zd-presets-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--zd-border);
+  background: var(--zd-bg-surface);
+}
+
+.zd-presets-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zd-preset-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--zd-border);
+  background: var(--zd-bg-elevated);
+  color: var(--zd-text-primary);
+  font: 500 12px var(--zd-font-sans);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.zd-preset-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ac, #7C9CFF);
+}
+
+.zd-preset-chip.active {
+  background: var(--ac, #7C9CFF);
+  color: var(--zd-accent-ink);
+  border-color: var(--ac, #7C9CFF);
+  font-weight: 600;
+}
+
+/* Badge numérico en campana y lista del centro de notificaciones */
+.zd-notif-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font: 700 10px/18px var(--zd-font-sans);
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45);
+}
+
+.zd-notif-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--zd-border);
+  background: var(--zd-bg-elevated);
+}
+
+.zd-notif-item.unread {
+  border-left: 3px solid var(--ac, #7C9CFF);
+}
+
+.zd-notif-item.error {
+  border-left: 3px solid #EF4444;
 }

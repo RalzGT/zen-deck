@@ -724,12 +724,403 @@ function bindCardSpotlight() {
     });
   }
 
+  /* ==========================================================================
+     FASE 2 — BLOQUE A: NOTIFICACIONES, ALERTA AUTOMÁTICA, PRESUPUESTO DIARIO,
+     DISEÑOS GUARDADOS Y AJUSTES DE MONEDA / IDIOMA / FECHA
+     ========================================================================== */
+  const DEFAULT_APP_SETTINGS = {
+    baseCurrency: 'HNL',
+    locale: 'es-HN',
+    dateFormat: 'dd/MM/yyyy',
+    dailyBudget: 500,
+    parleyMonthlyCap: 2000,
+    favoriteTeams: []
+  };
+
+  const DEFAULT_PRESET_LAYOUTS = {
+    default: { hidden: [] },
+    trabajo: { hidden: ['parleys-today'] },
+    casa: { hidden: ['currency'] },
+    finde: { hidden: ['currency', 'unified-inbox'] }
+  };
+
+  function getAppSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('zd_app_settings') || '{}');
+      return { ...DEFAULT_APP_SETTINGS, ...saved };
+    } catch {
+      return { ...DEFAULT_APP_SETTINGS };
+    }
+  }
+
+  function saveAppSettings(nextPartial) {
+    const updated = { ...getAppSettings(), ...nextPartial };
+    localStorage.setItem('zd_app_settings', JSON.stringify(updated));
+    window.zdAppSettings = updated;
+
+    if (typeof sb !== 'undefined' && typeof state !== 'undefined' && state.user?.id) {
+      sb.from('profiles')
+        .update({ app_settings: updated })
+        .eq('id', state.user.id)
+        .then(() => {})
+        .catch(() => {});
+    }
+    runAllSyncs();
+    return updated;
+  }
+
+  function formatMoneyGlobal(amountHNL) {
+    const cfg = getAppSettings();
+    const targetCur = cfg.baseCurrency || 'HNL';
+    let val = Number(amountHNL) || 0;
+    if (targetCur !== 'HNL' && typeof convertCurrency === 'function') {
+      val = convertCurrency(val, 'HNL', targetCur);
+    }
+    const symMap = { HNL: 'L ', USD: '$', EUR: '€', MXN: 'MX$' };
+    const prefix = symMap[targetCur] || `${targetCur} `;
+    return prefix + val.toLocaleString(cfg.locale || 'es-HN', {
+      minimumFractionDigits: targetCur === 'HNL' ? 0 : 2,
+      maximumFractionDigits: targetCur === 'HNL' ? 0 : 2
+    });
+  }
+
+  function formatDateGlobal(dateInput) {
+    const cfg = getAppSettings();
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (Number.isNaN(d.getTime())) return String(dateInput || '');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    if (cfg.dateFormat === 'MM/dd/yyyy') return `${mm}/${dd}/${yyyy}`;
+    if (cfg.dateFormat === 'yyyy-MM-dd') return `${yyyy}-${mm}-${dd}`;
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  window.zdFormatMoney = formatMoneyGlobal;
+  window.zdFormatDate = formatDateGlobal;
+  window.zdGetAppSettings = getAppSettings;
+
+  function getStoredNotifications() {
+    try {
+      return JSON.parse(localStorage.getItem('zd_notif_history') || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function pushAppNotification({ category = 'system', title, body, module = 'dashboard-module', dedupeKey = '' }) {
+    const list = getStoredNotifications();
+    if (dedupeKey && list.some((n) => n.dedupeKey === dedupeKey)) return;
+
+    const item = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      dedupeKey,
+      category,
+      title,
+      body,
+      module,
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+
+    const next = [item, ...list].slice(0, 60);
+    localStorage.setItem('zd_notif_history', JSON.stringify(next));
+    syncNotificationBadge();
+
+    if (typeof sb !== 'undefined' && typeof state !== 'undefined' && state.user?.id) {
+      sb.from('app_notifications')
+        .insert({
+          user_id: state.user.id,
+          category,
+          title,
+          body,
+          module,
+          is_read: false
+        })
+        .then(() => {})
+        .catch(() => {});
+    }
+  }
+
+  window.pushZenNotification = pushAppNotification;
+
+  async function checkAutomationHealth() {
+    try {
+      const resp = await fetch(`./data/parleys.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const todayTag = new Date().toISOString().slice(0, 10);
+
+      if (data.stale === true || Number(data.total_matches || 0) === 0) {
+        pushAppNotification({
+          category: 'automation_error',
+          title: 'Fallo en actualización automática de Parleys',
+          body: `El scraper reportó datos desactualizados o sin partidos (${data.updated_at || 'sin fecha'}). Revisa ODDS_API_KEY o GitHub Actions.`,
+          module: 'parleys-module',
+          dedupeKey: `parleys-stale-${todayTag}`
+        });
+      }
+    } catch (err) {
+      const todayTag = new Date().toISOString().slice(0, 10);
+      pushAppNotification({
+        category: 'automation_error',
+        title: 'Error al leer datos automáticos',
+        body: `No se pudo cargar data/parleys.json (${err.message}).`,
+        module: 'parleys-module',
+        dedupeKey: `parleys-fetch-err-${todayTag}`
+      });
+    }
+  }
+
+  function renderNotificationHistory(filter = 'ALL') {
+    const container = document.getElementById('zd-notif-history-list');
+    if (!container) return;
+
+    const all = getStoredNotifications();
+    const filtered = filter === 'ALL' ? all : all.filter((n) => n.category === filter);
+
+    if (!filtered.length) {
+      container.innerHTML = '<div class="zd-muted" style="text-align:center; padding:24px 8px;">No hay notificaciones registradas en esta categoría.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map((n) => `
+      <div class="zd-notif-item ${n.is_read ? '' : 'unread'} ${n.category === 'automation_error' ? 'error' : ''}" data-notif-id="${esc(n.id)}" data-notif-mod="${esc(n.module || 'dashboard-module')}">
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
+            <strong style="font-size:13px;">${esc(n.title)}</strong>
+            ${n.category === 'automation_error' ? '<span class="zd-pill zd-pill-danger">Fallo auto</span>' : ''}
+          </div>
+          <div class="zd-muted" style="line-height:1.4;">${esc(n.body)}</div>
+          <div class="zd-muted" style="font-size:11px; margin-top:4px;">${esc(formatDateGlobal(n.created_at))}</div>
+        </div>
+        <button type="button" class="glass-btn" data-open-notif-mod="${esc(n.module || 'dashboard-module')}" style="padding:4px 9px; font-size:11px;">Ir</button>
+      </div>
+    `).join('');
+  }
+
+  function syncNotificationBadge() {
+    const notifBtn = document.getElementById('zd-notifications-btn');
+    const badge = document.getElementById('zd-notif-badge');
+    if (!notifBtn) return;
+
+    const unreadCount = getStoredNotifications().filter((n) => !n.is_read).length;
+    if (badge) {
+      badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+      badge.classList.toggle('hidden', unreadCount === 0);
+    }
+    notifBtn.setAttribute(
+      'aria-label',
+      unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : 'Centro de notificaciones'
+    );
+  }
+
+  function syncDailyBudgetCard() {
+    const cfg = getAppSettings();
+    const dailyLimitHNL = Math.max(1, Number(cfg.dailyBudget) || 500);
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    let spentTodayHNL = 0;
+    let txCount = 0;
+    if (typeof state !== 'undefined' && Array.isArray(state.transactions)) {
+      state.transactions.forEach((tx) => {
+        if (tx.type !== 'expense') return;
+        if (!String(tx.date || '').startsWith(todayStr)) return;
+        spentTodayHNL += toHNL(tx.amount, tx.currency || 'HNL');
+        txCount += 1;
+      });
+    }
+
+    const pct = Math.min(100, Math.round((spentTodayHNL / dailyLimitHNL) * 100));
+    const remainingHNL = Math.max(0, dailyLimitHNL - spentTodayHNL);
+
+    const valEl = document.getElementById('zd-daily-spent-val');
+    const subEl = document.getElementById('zd-daily-budget-sub');
+    const barEl = document.getElementById('zd-daily-budget-bar');
+    const countEl = document.getElementById('zd-daily-tx-count');
+    const pctEl = document.getElementById('zd-daily-budget-pct');
+    const badgeEl = document.getElementById('zd-daily-budget-badge');
+
+    if (valEl) valEl.textContent = formatMoneyGlobal(spentTodayHNL);
+    if (subEl) {
+      subEl.textContent = `Presupuesto: ${formatMoneyGlobal(dailyLimitHNL)} · Disponible: ${formatMoneyGlobal(remainingHNL)}`;
+    }
+    if (barEl) {
+      barEl.style.width = `${pct}%`;
+      barEl.style.background = pct >= 100 ? '#EF4444' : pct >= 80 ? '#F59E0B' : '';
+    }
+    if (countEl) countEl.textContent = `${txCount} movimiento(s) hoy`;
+    if (pctEl) pctEl.textContent = `${pct} % usado`;
+    if (badgeEl) {
+      if (spentTodayHNL > dailyLimitHNL) {
+        badgeEl.textContent = 'Excedido';
+        badgeEl.className = 'zd-pill zd-pill-danger';
+      } else if (pct >= 80) {
+        badgeEl.textContent = 'Cerca del límite';
+        badgeEl.className = 'zd-pill zd-pill-warning';
+      } else {
+        badgeEl.textContent = 'Dentro de meta';
+        badgeEl.className = 'zd-pill zd-pill-success';
+      }
+    }
+  }
+
+  function applyDashboardPreset(presetKey) {
+    let presets = { ...DEFAULT_PRESET_LAYOUTS };
+    try {
+      presets = { ...presets, ...JSON.parse(localStorage.getItem('zd_saved_presets') || '{}') };
+    } catch {}
+
+    const target = presets[presetKey] || { hidden: [] };
+    const hiddenSet = new Set(target.hidden || []);
+    const grid = document.querySelector('#dashboard-module .bento-grid');
+    if (!grid) return;
+
+    grid.querySelectorAll('.zen-widget').forEach((w) => {
+      const id = w.getAttribute('data-widget-id');
+      if (['pomodoro', 'habits', 'scratchpad', 'links', 'reminders'].includes(id)) return;
+      w.style.display = hiddenSet.has(id) ? 'none' : '';
+    });
+
+    if (Array.isArray(target.order)) {
+      target.order.forEach((id) => {
+        const el = grid.querySelector(`.zen-widget[data-widget-id="${id}"]`);
+        if (el) grid.appendChild(el);
+      });
+    }
+
+    localStorage.setItem('zd_active_preset', presetKey);
+    document.querySelectorAll('.zd-preset-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-preset-name') === presetKey);
+    });
+  }
+
+  function initPhase2BlockA() {
+    if (window.__zdPhase2ABound) return;
+    window.__zdPhase2ABound = true;
+
+    // 1. Cargar valores actuales en los controles de ajustes regionales
+    const cfg = getAppSettings();
+    const curSel = document.getElementById('zd-setting-currency');
+    const locSel = document.getElementById('zd-setting-locale');
+    const dfSel = document.getElementById('zd-setting-date-format');
+    const dbInput = document.getElementById('zd-setting-daily-budget');
+
+    if (curSel) {
+      curSel.value = cfg.baseCurrency;
+      curSel.addEventListener('change', () => saveAppSettings({ baseCurrency: curSel.value }));
+    }
+    if (locSel) {
+      locSel.value = cfg.locale;
+      locSel.addEventListener('change', () => saveAppSettings({ locale: locSel.value }));
+    }
+    if (dfSel) {
+      dfSel.value = cfg.dateFormat;
+      dfSel.addEventListener('change', () => saveAppSettings({ dateFormat: dfSel.value }));
+    }
+    if (dbInput) {
+      dbInput.value = cfg.dailyBudget;
+      dbInput.addEventListener('change', () => saveAppSettings({ dailyBudget: Math.max(0, Number(dbInput.value) || 0) }));
+    }
+
+    // 2. Centro de notificaciones
+    let activeNotifFilter = 'ALL';
+    document.getElementById('zd-notifications-btn')?.addEventListener('click', () => {
+      renderNotificationHistory(activeNotifFilter);
+      document.getElementById('zd-notif-center-modal')?.classList.remove('hidden');
+    });
+
+    document.getElementById('zd-close-notif-modal-btn')?.addEventListener('click', () => {
+      document.getElementById('zd-notif-center-modal')?.classList.add('hidden');
+    });
+
+    document.getElementById('zd-notif-mark-all-btn')?.addEventListener('click', () => {
+      const updated = getStoredNotifications().map((n) => ({ ...n, is_read: true }));
+      localStorage.setItem('zd_notif_history', JSON.stringify(updated));
+      syncNotificationBadge();
+      renderNotificationHistory(activeNotifFilter);
+    });
+
+    document.getElementById('zd-notif-clear-btn')?.addEventListener('click', () => {
+      localStorage.setItem('zd_notif_history', '[]');
+      syncNotificationBadge();
+      renderNotificationHistory(activeNotifFilter);
+    });
+
+    document.querySelectorAll('[data-notif-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeNotifFilter = chip.getAttribute('data-notif-filter') || 'ALL';
+        document.querySelectorAll('[data-notif-filter]').forEach((c) => {
+          c.classList.remove('active');
+          c.classList.add('zd-pill-outline');
+        });
+        chip.classList.add('active');
+        chip.classList.remove('zd-pill-outline');
+        renderNotificationHistory(activeNotifFilter);
+      });
+    });
+
+    document.getElementById('zd-notif-history-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-notif-mod]');
+      if (!btn) return;
+      const mod = btn.getAttribute('data-open-notif-mod');
+      document.getElementById('zd-notif-center-modal')?.classList.add('hidden');
+      if (typeof switchModule === 'function' && mod) switchModule(mod);
+    });
+
+    // 3. Diseños guardados del Panel Principal
+    document.querySelectorAll('.zd-preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const name = chip.getAttribute('data-preset-name') || 'default';
+        applyDashboardPreset(name);
+      });
+    });
+
+    document.getElementById('zd-save-current-preset-btn')?.addEventListener('click', () => {
+      const activeKey = localStorage.getItem('zd_active_preset') || 'default';
+      const grid = document.querySelector('#dashboard-module .bento-grid');
+      if (!grid) return;
+
+      const order = [];
+      const hidden = [];
+      grid.querySelectorAll('.zen-widget').forEach((w) => {
+        const id = w.getAttribute('data-widget-id');
+        if (!id || ['pomodoro', 'habits', 'scratchpad', 'links', 'reminders'].includes(id)) return;
+        order.push(id);
+        if (w.style.display === 'none' || w.classList.contains('hidden')) hidden.push(id);
+      });
+
+      let presets = { ...DEFAULT_PRESET_LAYOUTS };
+      try {
+        presets = { ...presets, ...JSON.parse(localStorage.getItem('zd_saved_presets') || '{}') };
+      } catch {}
+      presets[activeKey] = { order, hidden };
+      localStorage.setItem('zd_saved_presets', JSON.stringify(presets));
+
+      if (typeof sb !== 'undefined' && typeof state !== 'undefined' && state.user?.id) {
+        sb.from('profiles')
+          .update({ saved_presets: presets })
+          .eq('id', state.user.id)
+          .then(() => {})
+          .catch(() => {});
+      }
+      if (typeof showToast === 'function') {
+        showToast(`Distribución "${activeKey}" guardada`);
+      }
+    });
+
+    const savedPreset = localStorage.getItem('zd_active_preset') || 'default';
+    applyDashboardPreset(savedPreset);
+    checkAutomationHealth();
+  }
+
   function runAllSyncs() {
     updateHeaderAndSubtitle();
     syncWeatherCard();
     syncCurrencyCard();
     syncNetworthCard();
     syncQuincenaCard();
+    syncDailyBudgetCard();
     syncTuDiaCard();
     syncUnifiedInboxCard();
     syncParleysTodayCard();
@@ -749,9 +1140,7 @@ function bindCardSpotlight() {
     ensureWidgetResizeButtons();
     bindCardSpotlight();
     bindNavigationAndActions();
-    document.getElementById('zd-notifications-btn')?.addEventListener('click', () => {
-      document.getElementById('open-cmd-palette-btn')?.click();
-    });
+    initPhase2BlockA();
     hookLiveRenderers();
     runAllSyncs();
     syncNotificationBadge();
