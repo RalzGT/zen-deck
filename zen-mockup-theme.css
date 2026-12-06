@@ -217,6 +217,12 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   background: var(--zd-bg-canvas);
 }
 
+.app-shell.zd-shell.hidden,
+#app-view.hidden,
+#app-view.hidden .zd-sidebar {
+  display: none !important;
+}
+
 .orb {
   position: fixed;
   border-radius: 50%;
@@ -282,14 +288,12 @@ h1, h2, .big-metric, .zd-kpi, .zd-brand-title {
   flex-direction: column;
   gap: 6px;
   box-sizing: border-box;
-  z-index: 40;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-}
-
 body.zd-sidebar-collapsed .zd-sidebar {
-  transform: translateX(-100%);
-  opacity: 0;
-  pointer-events: none;
+  transform: translateX(-100%) !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 }
 
 .zd-brand {

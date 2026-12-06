@@ -462,18 +462,25 @@
   }
 
   function initSidebarToggle() {
-    const btn = document.getElementById('zd-toggle-sidebar-btn');
-    if (!btn) return;
+    if (window.__zdSidebarToggleBound) return;
+    window.__zdSidebarToggleBound = true;
+
     const applySidebarState = (collapsed) => {
       document.body.classList.toggle('zd-sidebar-collapsed', collapsed);
-      const label = collapsed ? 'Mostrar barra lateral' : 'Ocultar barra lateral';
-      btn.setAttribute('title', label);
-      btn.setAttribute('aria-label', label);
+      const btn = document.getElementById('zd-toggle-sidebar-btn');
+      if (btn) {
+        const label = collapsed ? 'Mostrar barra lateral' : 'Ocultar barra lateral';
+        btn.setAttribute('title', label);
+        btn.setAttribute('aria-label', label);
+      }
     };
+
     const saved = localStorage.getItem('zd_sidebar_collapsed') === '1';
     applySidebarState(saved);
 
-    btn.addEventListener('click', () => {
+    document.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('#zd-toggle-sidebar-btn');
+      if (!toggleBtn) return;
       const next = !document.body.classList.contains('zd-sidebar-collapsed');
       localStorage.setItem('zd_sidebar_collapsed', next ? '1' : '0');
       applySidebarState(next);
@@ -603,7 +610,10 @@
 
   window.syncZenMockupDashboard = runAllSyncs;
 
-  window.addEventListener('DOMContentLoaded', () => {
+  function bootMockupUI() {
+    if (window.__zdMockupBooted) return;
+    window.__zdMockupBooted = true;
+
     ensureAmbientOrbs();
     initSidebarToggle();
     ensureWidgetResizeButtons();
@@ -629,5 +639,12 @@
       runAllSyncs();
       syncNotificationBadge();
     }, 15000);
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', bootMockupUI);
+  } else {
+    bootMockupUI();
+  }
 })();
+
