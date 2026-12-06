@@ -1207,24 +1207,110 @@ function computeDailyBurnRate(dispCur = state.financeCurrency || 'HNL') {
   };
 }
 
+// --- PROYECCIÓN DE QUINCENA (CORTE DÍA 15 / FIN DE MES) ---
+function computeQuincenaSnapshot(dispCur = state.financeCurrency || 'HNL') {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+
+  const cutoffDay = day <= 15 ? 15 : lastDayOfMonth;
+  const remainingDays = Math.max(1, cutoffDay - day + 1);
+  const cutoffDate = new Date(year, month, cutoffDay, 23, 59, 59);
+  const cutoffISO = `${year}-${String(month + 1).padStart(2, '0')}-${String(cutoffDay).padStart(2, '0')}`;
+  const cutoffLabel = cutoffDate.toLocaleDateString('es-HN', { day: 'numeric', month: 'short' });
+
+  const totalBalance = (state.accounts || []).reduce(
+    (acc, a) => acc + convertCurrency(Number(a.balance) || 0, a.currency || 'HNL', dispCur),
+    0
+  );
+
+  const todayStr = todayISO();
+  const dueBeforeCutoff = (state.plannedPayments || []).filter((p) => {
+    const d = String(p.nextDate || '');
+    return d >= todayStr && d <= cutoffISO;
+  });
+
+  let pendingExpenses = 0;
+  let pendingExpensesCount = 0;
+  let pendingIncome = 0;
+
+  dueBeforeCutoff.forEach((p) => {
+    const amt = convertCurrency(Number(p.amount) || 0, p.currency || 'USD', dispCur);
+    if (p.type === 'income') {
+      pendingIncome += amt;
+    } else {
+      pendingExpenses += amt;
+      pendingExpensesCount += 1;
+    }
+  });
+
+  const projectedBalance = totalBalance + pendingIncome - pendingExpenses;
+  const availablePct = totalBalance > 0
+    ? Math.max(0, Math.min(100, Math.round((projectedBalance / totalBalance) * 100)))
+    : 0;
+  const dailyUntilCutoff = Math.max(0, projectedBalance) / remainingDays;
+
+  return {
+    cutoffLabel,
+    remainingDays,
+    projectedBalance,
+    pendingExpensesCount,
+    availablePct,
+    dailyUntilCutoff
+  };
+}
+
+function renderQuincenaCard(dispCur = state.financeCurrency || 'HNL') {
+  const valEl = $('#fin-quincena-val');
+  if (!valEl) return;
+
+  const q = computeQuincenaSnapshot(dispCur);
+  setSafeText($('#fin-quincena-badge'), `Corte ${q.cutoffLabel}`);
+  setSafeText(valEl, formatMoney(q.projectedBalance, dispCur));
+  valEl.className = `big-metric ${q.projectedBalance < 0 ? 'amt-expense' : ''}`;
+
+  setSafeText(
+    $('#fin-quincena-sub'),
+    `Estimado al ${q.cutoffLabel}, tras ${q.pendingExpensesCount} pago${q.pendingExpensesCount === 1 ? '' : 's'} planificado${q.pendingExpensesCount === 1 ? '' : 's'}`
+  );
+  setSafeText(
+    $('#fin-quincena-days'),
+    `Falta${q.remainingDays === 1 ? '' : 'n'} ${q.remainingDays} día${q.remainingDays === 1 ? '' : 's'}`
+  );
+  setSafeText($('#fin-quincena-pct'), `${q.availablePct}% disponible`);
+  setSafeText($('#fin-quincena-daily'), `${formatMoney(q.dailyUntilCutoff, dispCur)}/día`);
+
+  const barEl = $('#fin-quincena-bar');
+  if (barEl) {
+    barEl.style.width = `${q.availablePct}%`;
+    barEl.style.background = q.availablePct < 25 ? '#f43f5e' : q.availablePct < 50 ? '#fbbf24' : '#10b981';
+  }
+}
+
 const _origRenderFinanceModule = renderFinanceModule;
 renderFinanceModule = function () {
   _origRenderFinanceModule();
   const dispCur = state.financeCurrency || 'HNL';
+  renderQuincenaCard(dispCur);
+
   const burn = computeDailyBurnRate(dispCur);
-  const headerTarget = $('#finance-module .module-header, #finance-module .widget-header');
+  const headerTarget = $('#finance-module .banner-top-row, #finance-module .module-header');
   if (headerTarget) {
     let pill = $('#daily-burn-rate-pill');
     if (!pill) {
       pill = document.createElement('div');
       pill.id = 'daily-burn-rate-pill';
-      pill.className = 'burn-rate-pill';
+      pill.className = 'glass-pill';
       headerTarget.appendChild(pill);
     }
     setSafeText(
       pill,
-      `Disponible hoy: ${formatMoney(burn.dailyAvailable, dispCur)}/día (${burn.remainingDays}d restantes)`
+      `Disponible mes: ${formatMoney(burn.dailyAvailable, dispCur)}/día (${burn.remainingDays}d)`
     );
   }
 };
+window.computeQuincenaSnapshot = computeQuincenaSnapshot;
+window.renderQuincenaCard = renderQuincenaCard;
 window.renderFinanceModule = renderFinanceModule;

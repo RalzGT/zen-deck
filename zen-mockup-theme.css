@@ -1308,8 +1308,9 @@ li.completed span {
 #life-module [data-widget-id="life-mail"] { grid-column: span 7; }
 #life-module [data-widget-id="life-calendar"] { grid-column: span 5; }
 
-#finance-module [data-widget-id="fin-networth"] { grid-column: span 5; }
-#finance-module [data-widget-id="fin-cashflow"] { grid-column: span 4; }
+#finance-module [data-widget-id="fin-networth"] { grid-column: span 3; }
+#finance-module [data-widget-id="fin-quincena"] { grid-column: span 3; }
+#finance-module [data-widget-id="fin-cashflow"] { grid-column: span 3; }
 #finance-module [data-widget-id="fin-perspective"] { grid-column: span 3; }
 #finance-module [data-widget-id="fin-donut"] { grid-column: span 4; }
 #finance-module [data-widget-id="fin-accounts"] { grid-column: span 4; }
