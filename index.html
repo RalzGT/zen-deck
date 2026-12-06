@@ -191,7 +191,7 @@
             <span id="zd-notif-badge" class="zd-notif-count hidden">0</span>
           </button>
 
-          <button type="button" id="zd-new-action-btn" class="zd-btn-primary">
+<button type="button" id="zd-new-action-btn" class="zd-btn-primary">+ Nuevo</button>
 
           <!-- Botones ocultos para mantener compatibilidad 100% con app.js y ux-assistant.js -->
           <div class="hidden">
@@ -203,7 +203,6 @@
             <button type="button" id="guest-admin-login-btn" onclick="exitToAuthView()"></button>
             <button type="button" id="mobile-more-menu-btn"></button>
           </div>
-        </div>
       </header>
 
     <!-- ==========================================
@@ -221,7 +220,10 @@
         <button type="button" id="zd-save-current-preset-btn" class="glass-btn" style="padding: 6px 12px; font-size: 12px;">Guardar distribución actual</button>
       </div>
 
-      <div class="bento-grid module-dropzone zd-bento-12">          <div class="widget-header">
+      <div class="bento-grid module-dropzone zd-bento-12">
+        <!-- 1. TU DÍA (Span 5) -->
+        <article class="glass-card widget-card zen-widget zd-span-5" draggable="true" data-widget-id="pulse" data-widget-title="Tu día" data-default-size="1x1">
+          <div class="widget-header">
             <h3 class="zd-section-label">Tu día</h3>
             <span id="pulse-next-event" class="zd-muted" style="max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Agenda activa</span>
           </div>
@@ -328,10 +330,10 @@
           <div class="prob-bar-bg" style="margin-top:auto;">
             <div id="zd-quincena-bar" class="prob-bar-fill" style="width:62%;"></div>
           </div>
+        </article>
 
-          <!-- 5B. GASTO DEL DÍA VS. PRESUPUESTO (Span 4) -->
+        <!-- 5B. GASTO DEL DÍA VS. PRESUPUESTO (Span 4) -->
         <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="daily-budget" data-widget-title="Gasto del día vs. presupuesto" data-default-size="1x1">
-          <div class="zd-row">
             <h3 class="zd-section-label">Gasto de hoy</h3>
             <span id="zd-daily-budget-badge" class="zd-pill zd-pill-success">Dentro de meta</span>
           </div>
