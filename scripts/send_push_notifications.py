@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 import requests
 from pywebpush import webpush, WebPushException
@@ -189,15 +190,92 @@ def notify_parleys_update():
         )
 
 
+def check_sla_endpoints():
+    resp = requests.get(
+        f"{SUPABASE_URL}/rest/v1/sla_endpoints?select=id,user_id,name,url,env,status,last_alert_status",
+        headers=HEADERS,
+        timeout=15,
+    )
+    if not resp.ok:
+        return
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for ep in resp.json():
+        ep_id = ep["id"]
+        user_id = ep["user_id"]
+        name = ep.get("name") or "Servicio"
+        env = ep.get("env") or "PROD"
+        url = ep.get("url") or ""
+        prev_alert = ep.get("last_alert_status") or ""
+
+        t0 = time.perf_counter()
+        http_code = None
+        detail = "Timeout / Error de red"
+        new_status = "DEGRADED"
+        latency_ms = None
+
+        try:
+            r = requests.get(
+                url,
+                timeout=10,
+                allow_redirects=True,
+                headers={"User-Agent": "ZenDeck-SLA-Monitor/1.0"},
+            )
+            latency_ms = max(1, round((time.perf_counter() - t0) * 1000))
+            http_code = r.status_code
+            if 200 <= http_code < 400:
+                new_status = "OPERATIONAL"
+                detail = f"HTTP {http_code} · {latency_ms}ms"
+            else:
+                new_status = "DEGRADED"
+                detail = f"HTTP {http_code}"
+        except Exception as exc:
+            detail = exc.__class__.__name__
+
+        next_alert = prev_alert
+        if new_status == "DEGRADED" and prev_alert != "DEGRADED":
+            send_to_user(
+                user_id,
+                f"Alerta SLA · {name} ({env})",
+                f"Servicio degradado ({detail}) en {url}",
+                module="snippets-module",
+                tag=f"sla-{ep_id}",
+            )
+            next_alert = "DEGRADED"
+        elif new_status == "OPERATIONAL" and prev_alert == "DEGRADED":
+            send_to_user(
+                user_id,
+                f"Recuperado · {name} ({env})",
+                f"El servicio volvió a estar operativo ({detail}).",
+                module="snippets-module",
+                tag=f"sla-rec-{ep_id}",
+            )
+            next_alert = "OPERATIONAL"
+
+        requests.patch(
+            f"{SUPABASE_URL}/rest/v1/sla_endpoints?id=eq.{ep_id}",
+            headers=HEADERS,
+            json={
+                "status": new_status,
+                "http_code": http_code,
+                "latency_ms": latency_ms,
+                "last_check": now_iso,
+                "last_alert_status": next_alert,
+            },
+            timeout=10,
+        )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["all", "morning", "parleys"], default="all")
+    parser.add_argument("--mode", choices=["all", "morning", "parleys", "sla"], default="all")
     args = parser.parse_args()
 
     if not (SUPABASE_URL and SERVICE_KEY and VAPID_PRIVATE_KEY):
         print("Faltan variables de entorno VAPID / Supabase; omitiendo envío Push.")
     else:
         process_due_reminders()
+        check_sla_endpoints()
         if args.mode in ("all", "morning"):
             send_morning_digest()
             process_planned_payments_24h()

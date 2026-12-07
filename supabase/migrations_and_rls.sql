@@ -102,3 +102,100 @@ END $$;
 -- Control de envío único 24h antes para pagos planificados en Finanzas
 ALTER TABLE public.finance_planned
   ADD COLUMN IF NOT EXISTS last_notified_date text;
+
+  -- ============================================================================
+-- MEJORAS DE MÓDULOS: MONITOR SLA CLOUD, SOBRES DE AHORRO Y LIGA DE PARLEYS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.sla_endpoints (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  url text NOT NULL,
+  env text NOT NULL DEFAULT 'PROD',
+  status text NOT NULL DEFAULT 'PENDING',
+  http_code integer,
+  latency_ms integer,
+  last_check timestamptz,
+  last_alert_status text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_sla_endpoints_updated_at ON public.sla_endpoints;
+CREATE TRIGGER trg_sla_endpoints_updated_at
+  BEFORE UPDATE ON public.sla_endpoints
+  FOR EACH ROW EXECUTE FUNCTION public.zen_set_updated_at();
+
+ALTER TABLE public.sla_endpoints ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "zen_sla_endpoints_owner_all" ON public.sla_endpoints;
+CREATE POLICY "zen_sla_endpoints_owner_all"
+  ON public.sla_endpoints
+  FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.finance_goals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  target_amount numeric(14,2) NOT NULL DEFAULT 0,
+  current_amount numeric(14,2) NOT NULL DEFAULT 0,
+  currency text NOT NULL DEFAULT 'HNL',
+  account_id text,
+  deadline text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_finance_goals_updated_at ON public.finance_goals;
+CREATE TRIGGER trg_finance_goals_updated_at
+  BEFORE UPDATE ON public.finance_goals
+  FOR EACH ROW EXECUTE FUNCTION public.zen_set_updated_at();
+
+ALTER TABLE public.finance_goals ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "zen_finance_goals_owner_all" ON public.finance_goals;
+CREATE POLICY "zen_finance_goals_owner_all"
+  ON public.finance_goals
+  FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE TABLE IF NOT EXISTS public.parley_league_members (
+  id text PRIMARY KEY,
+  room_code text NOT NULL,
+  player_nick text NOT NULL,
+  win_rate integer NOT NULL DEFAULT 0,
+  won_count integer NOT NULL DEFAULT 0,
+  settled_count integer NOT NULL DEFAULT 0,
+  avg_odd numeric(6,2) NOT NULL DEFAULT 0,
+  roi numeric(7,1) NOT NULL DEFAULT 0,
+  streak_label text DEFAULT 'Sin racha',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_parley_league_members_updated_at ON public.parley_league_members;
+CREATE TRIGGER trg_parley_league_members_updated_at
+  BEFORE UPDATE ON public.parley_league_members
+  FOR EACH ROW EXECUTE FUNCTION public.zen_set_updated_at();
+
+ALTER TABLE public.parley_league_members ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "zen_parley_league_public_rw" ON public.parley_league_members;
+CREATE POLICY "zen_parley_league_public_rw"
+  ON public.parley_league_members
+  FOR ALL
+  USING (true)
+  WITH CHECK (true);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'parley_league_members'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.parley_league_members;
+  END IF;
+END $$;

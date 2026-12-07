@@ -2635,3 +2635,191 @@ document.addEventListener(
   },
   true
 );
+
+// --- MEJORAS PARLEYS: TABLA DE POSICIONES SEMANAL ENTRE AMIGOS (SIN MONTOS) ---
+const PARLEY_LEAGUE_ROOM_KEY = 'zen_parley_league_room_v1';
+const PARLEY_LEAGUE_NICK_KEY = 'zen_parley_league_nick_v1';
+
+state.parleyLeagueRoom = (localStorage.getItem(PARLEY_LEAGUE_ROOM_KEY) || 'panas-hn')
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9_-]/g, '') || 'panas-hn';
+
+state.parleyLeagueNick = (
+  localStorage.getItem(PARLEY_LEAGUE_NICK_KEY) ||
+  localStorage.getItem('zen_coop_player_nick_v1') ||
+  'Ralz'
+).trim();
+
+state.parleyLeagueStandings = [];
+let parleyLeagueChannel = null;
+
+function computePrivacySafeLeagueStats() {
+  const m = computeParleyBankrollMetrics();
+  const settled = state.placedParleys.filter((t) => t.status === 'won' || t.status === 'lost');
+  const avgOdd = settled.length
+    ? Number((settled.reduce((acc, t) => acc + (Number(t.totalOdd) || 1), 0) / settled.length).toFixed(2))
+    : 0;
+  return {
+    winRate: m.winRate,
+    wonCount: m.wonCount,
+    settledCount: m.settledCount,
+    avgOdd,
+    roi: m.roi,
+    streakLabel: m.streakLabel
+  };
+}
+
+async function syncMyParleyLeagueStats(silent = true) {
+  if (typeof sb === 'undefined') return;
+  const room = state.parleyLeagueRoom || 'panas-hn';
+  const nick = (state.parleyLeagueNick || 'Ralz').trim() || 'Ralz';
+  const stats = computePrivacySafeLeagueStats();
+  const memberId = `${room}::${nick.toLowerCase()}`;
+
+  try {
+    await sb.from('parley_league_members').upsert(
+      {
+        id: memberId,
+        room_code: room,
+        player_nick: nick,
+        win_rate: stats.winRate,
+        won_count: stats.wonCount,
+        settled_count: stats.settledCount,
+        avg_odd: stats.avgOdd,
+        roi: stats.roi,
+        streak_label: stats.streakLabel
+      },
+      { onConflict: 'id' }
+    );
+    await loadParleyLeagueStandings();
+    if (!silent) showToast(`Estadísticas publicadas en la sala "${room}".`);
+  } catch (_) {
+    if (!silent) showToast('No se pudo conectar con la sala de amigos.');
+  }
+}
+
+async function loadParleyLeagueStandings() {
+  if (typeof sb === 'undefined') return;
+  const room = state.parleyLeagueRoom || 'panas-hn';
+  try {
+    const { data, error } = await sb
+      .from('parley_league_members')
+      .select('*')
+      .eq('room_code', room)
+      .order('roi', { ascending: false })
+      .order('win_rate', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      state.parleyLeagueStandings = data;
+      renderParleyLeagueCard();
+    }
+  } catch (_) {}
+}
+
+function subscribeParleyLeagueRealtime() {
+  if (typeof sb === 'undefined') return;
+  const room = state.parleyLeagueRoom || 'panas-hn';
+  if (parleyLeagueChannel) {
+    try {
+      sb.removeChannel(parleyLeagueChannel);
+    } catch (_) {}
+  }
+  parleyLeagueChannel = sb
+    .channel(`parley-league-${room}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'parley_league_members', filter: `room_code=eq.${room}` },
+      () => {
+        loadParleyLeagueStandings();
+      }
+    )
+    .subscribe();
+}
+
+function renderParleyLeagueCard() {
+  const host = $('#parley-bankroll-section');
+  if (!host) return;
+
+  let card = $('#parley-friends-league-card');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'parley-friends-league-card';
+    card.className = 'glass-card';
+    host.appendChild(card);
+  }
+
+  const rowsHTML = state.parleyLeagueStandings.length
+    ? state.parleyLeagueStandings
+        .map((row, idx) => {
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+          const roiVal = Number(row.roi) || 0;
+          const roiColor = roiVal >= 0 ? '#10b981' : '#f43f5e';
+          return `
+            <li class="glass-list-item" style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:0.45rem;">
+                <strong style="min-width:26px;">${medal}</strong>
+                <strong>${escapeHTML(row.player_nick)}</strong>
+                <span class="glass-pill" style="font-size:0.68rem;">${row.won_count}/${row.settled_count} aciertos (${row.win_rate}%)</span>
+                <span class="muted-text" style="font-size:0.72rem;">Cuota prom: ${Number(row.avg_odd || 0).toFixed(2)}x</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.45rem;">
+                <span class="muted-text" style="font-size:0.72rem;">${escapeHTML(row.streak_label || 'Sin racha')}</span>
+                <strong style="color:${roiColor}; font-family:var(--font-mono);">${roiVal >= 0 ? '+' : ''}${roiVal.toFixed(1)}% ROI</strong>
+              </div>
+            </li>
+          `;
+        })
+        .join('')
+    : '<li class="muted-text">Aún no hay amigos en esta sala. Comparte el código y pulsa Sincronizar.</li>';
+
+  card.innerHTML = `
+    <div class="widget-header" style="margin-bottom:0.55rem;">
+      <div>
+        <h3>Liga de Amigos · Ranking de Precisión y ROI</h3>
+        <p class="muted-text" style="font-size:0.76rem;">Solo comparte % de efectividad, momio promedio y ROI (montos privados ocultos)</p>
+      </div>
+      <span class="glass-pill">Sala: ${escapeHTML(state.parleyLeagueRoom)}</span>
+    </div>
+    <form id="parley-league-join-form" class="inline-form" style="flex-wrap:wrap; margin-bottom:0.6rem;">
+      <input type="text" id="parley-league-room-input" value="${escapeHTML(state.parleyLeagueRoom)}" placeholder="Código sala (ej. panas-hn)" style="flex:1; min-width:130px;" required />
+      <input type="text" id="parley-league-nick-input" value="${escapeHTML(state.parleyLeagueNick)}" placeholder="Tu apodo" style="flex:1; min-width:120px;" required />
+      <button type="submit" class="glass-btn primary">Publicar Mis Stats</button>
+    </form>
+    <ul class="glass-list" style="max-height:220px;">${rowsHTML}</ul>
+  `;
+
+  $('#parley-league-join-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const room = ($('#parley-league-room-input')?.value || 'panas-hn')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '') || 'panas-hn';
+    const nick = ($('#parley-league-nick-input')?.value || 'Ralz').trim() || 'Ralz';
+
+    state.parleyLeagueRoom = room;
+    state.parleyLeagueNick = nick;
+    localStorage.setItem(PARLEY_LEAGUE_ROOM_KEY, room);
+    localStorage.setItem(PARLEY_LEAGUE_NICK_KEY, nick);
+
+    subscribeParleyLeagueRealtime();
+    await syncMyParleyLeagueStats(false);
+  });
+}
+
+const _prevRenderParleyBankrollWithLeague = renderParleyBankrollSection;
+renderParleyBankrollSection = function () {
+  _prevRenderParleyBankrollWithLeague();
+  renderParleyLeagueCard();
+};
+
+const _prevSettlePendingWithLeague = settlePendingParleys;
+settlePendingParleys = async function (silent = false) {
+  await _prevSettlePendingWithLeague(silent);
+  await syncMyParleyLeagueStats(true);
+};
+
+setTimeout(() => {
+  subscribeParleyLeagueRealtime();
+  loadParleyLeagueStandings();
+}, 2200);

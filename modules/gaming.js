@@ -1037,3 +1037,197 @@ $('#spin-roulette-btn')?.addEventListener('click', async (e) => {
 }, true);
 
 initCoopRealtimeRoom();
+
+// --- MEJORAS GAMING: PERFILES COMPARTIBLES + DIVISOR DE GASTOS CO-OP ---
+const GAMING_PROFILES_KEY = 'zen_gaming_profiles_v1';
+state.gamingProfiles = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GAMING_PROFILES_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+})();
+
+function saveLocalGamingProfiles() {
+  try {
+    localStorage.setItem(GAMING_PROFILES_KEY, JSON.stringify(state.gamingProfiles));
+  } catch (_) {}
+}
+
+function renderGamingProfilesAndConfigs() {
+  const configsGrid = $('#gaming-configs-grid');
+  if (!configsGrid) return;
+
+  const gameNotesCards = (state.gamingItems || [])
+    .filter((g) => g.notes && g.notes.trim())
+    .map((g) => ({
+      id: `game-${g.id}`,
+      title: g.title,
+      category: g.mode || 'Juego',
+      content: g.notes.trim(),
+      isCustomProfile: false
+    }));
+
+  const customProfileCards = (state.gamingProfiles || []).map((p) => ({
+    id: p.id,
+    title: p.title,
+    category: p.category || 'Modpack',
+    content: p.content,
+    isCustomProfile: true
+  }));
+
+  const allCards = [...customProfileCards, ...gameNotesCards];
+  configsGrid.innerHTML = '';
+
+  if (!allCards.length) {
+    configsGrid.innerHTML = '<p class="muted-text" style="grid-column:1/-1; font-size:0.8rem;">Guarda un perfil de mods, JVM args o importa uno compartido por tus amigos.</p>';
+    return;
+  }
+
+  allCards.forEach((item) => {
+    const card = document.createElement('div');
+    card.className = 'snippet-card';
+    card.innerHTML = `
+      <div class="bar-label-row">
+        <div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
+          <strong style="font-size:0.82rem;">${escapeHTML(item.title)}</strong>
+          <span class="glass-pill" style="font-size:0.66rem;">${escapeHTML(item.category)}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.25rem;">
+          <button type="button" class="icon-btn" data-copy-text="${escapeHTML(item.content)}" title="Copiar parámetro">Copiar</button>
+          <button type="button" class="icon-btn" data-share-gprofile="${escapeHTML(String(item.id))}" title="Copiar perfil compartible">Compartir</button>
+          ${item.isCustomProfile ? `<button type="button" class="icon-btn" data-del-gprofile="${escapeHTML(String(item.id))}" title="Eliminar perfil">✕</button>` : ''}
+        </div>
+      </div>
+      <code class="snippet-code-block" style="padding:0.4rem 0.55rem; font-size:0.74rem;">${escapeHTML(item.content)}</code>
+    `;
+    configsGrid.appendChild(card);
+  });
+}
+
+$('#gaming-profile-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = ($('#gp-title-input')?.value || '').trim();
+  const category = $('#gp-cat-select')?.value || 'Modpack';
+  const content = ($('#gp-content-input')?.value || '').trim();
+  if (!title || !content) return;
+
+  state.gamingProfiles.unshift({
+    id: uid('gp'),
+    title,
+    category,
+    content
+  });
+  saveLocalGamingProfiles();
+  e.target.reset();
+  renderGamingProfilesAndConfigs();
+  showToast(`Perfil "${title}" guardado.`);
+});
+
+$('#import-gaming-profile-btn')?.addEventListener('click', () => {
+  const raw = window.prompt('Pega aquí el bloque [ZEN-PROFILE] compartido por tu grupo:');
+  if (!raw || !raw.trim()) return;
+
+  const clean = raw.trim();
+  const match = /^\[ZEN-PROFILE\]\s*([^|\n]+?)(?:\s*\(([^)]+)\))?\s*\|\s*([\s\S]+)$/i.exec(clean);
+  const title = match ? match[1].trim() : 'Perfil Importado';
+  const category = match && match[2] ? match[2].trim() : 'Modpack';
+  const content = match ? match[3].trim() : clean;
+
+  state.gamingProfiles.unshift({
+    id: uid('gp'),
+    title,
+    category,
+    content
+  });
+  saveLocalGamingProfiles();
+  renderGamingProfilesAndConfigs();
+  showToast(`Perfil "${title}" importado.`);
+});
+
+function updateSquadSplitCalculator() {
+  const concept = ($('#squad-split-concept')?.value || '').trim() || 'Pack Co-Op';
+  const total = parseFloat($('#squad-split-total')?.value || '0') || 0;
+  const currency = $('#squad-split-currency')?.value || 'USD';
+  const players = getSquadPlayersList();
+  const countInp = $('#squad-split-count');
+  const count = Math.max(1, parseInt(countInp?.value || String(players.length || 4), 10) || 1);
+
+  const perPerson = total / count;
+  const pillEl = $('#squad-split-per-person');
+  const sumEl = $('#squad-split-summary');
+  if (pillEl) pillEl.textContent = `${formatMoney(perPerson, currency)} / persona`;
+  if (sumEl) {
+    const namesPreview = players.slice(0, count).join(', ');
+    sumEl.textContent = total > 0
+      ? `${concept}: ${formatMoney(total, currency)} ÷ ${count} jugadores = ${formatMoney(perPerson, currency)} c/u${namesPreview ? ` (${namesPreview})` : ''}`
+      : 'Ingresa el monto total para calcular la cuota por jugador.';
+  }
+  return { concept, total, currency, count, perPerson, players };
+}
+
+['squad-split-concept', 'squad-split-total', 'squad-split-currency', 'squad-split-count', 'squad-players-input'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('input', updateSquadSplitCalculator);
+  document.getElementById(id)?.addEventListener('change', updateSquadSplitCalculator);
+});
+
+$('#copy-squad-split-btn')?.addEventListener('click', async () => {
+  const s = updateSquadSplitCalculator();
+  if (s.total <= 0) {
+    showToast('Ingresa el monto total antes de copiar el cobro.');
+    return;
+  }
+  const namesLine = s.players.length ? `\n👥 Grupo: ${s.players.slice(0, s.count).join(', ')}` : '';
+  const msg = `💸 División Co-Op · ${s.concept}\n💰 Total: ${formatMoney(s.total, s.currency)} entre ${s.count} personas\n✅ Cuota por jugador: ${formatMoney(s.perPerson, s.currency)}${namesLine}`;
+  try {
+    await navigator.clipboard.writeText(msg);
+    showToast('Desglose de pago copiado para Discord.');
+  } catch (_) {
+    showToast('No se pudo copiar automáticamente.');
+  }
+});
+
+document.addEventListener('click', async (e) => {
+  const shareBtn = e.target.closest('[data-share-gprofile]');
+  if (shareBtn) {
+    const id = shareBtn.dataset.shareGprofile;
+    const custom = state.gamingProfiles.find((p) => String(p.id) === String(id));
+    const fromGame = !custom && id.startsWith('game-')
+      ? (state.gamingItems || []).find((g) => `game-${g.id}` === id)
+      : null;
+
+    const title = custom ? custom.title : fromGame?.title;
+    const cat = custom ? custom.category : fromGame?.mode || 'Config';
+    const content = custom ? custom.content : fromGame?.notes;
+    if (!title || !content) return;
+
+    const payload = `[ZEN-PROFILE] ${title} (${cat}) | ${content}`;
+    try {
+      await navigator.clipboard.writeText(payload);
+      showToast('Perfil compartible copiado al portapapeles.');
+    } catch (_) {
+      showToast('No se pudo copiar automáticamente.');
+    }
+    return;
+  }
+
+  const delBtn = e.target.closest('[data-del-gprofile]');
+  if (delBtn) {
+    const id = delBtn.dataset.delGprofile;
+    state.gamingProfiles = state.gamingProfiles.filter((p) => String(p.id) !== String(id));
+    saveLocalGamingProfiles();
+    renderGamingProfilesAndConfigs();
+    showToast('Perfil eliminado.');
+  }
+});
+
+const _prevRenderGamingWithProfiles = renderGamingModule;
+renderGamingModule = function () {
+  _prevRenderGamingWithProfiles();
+  renderGamingProfilesAndConfigs();
+  updateSquadSplitCalculator();
+};
+window.renderGamingModule = renderGamingModule;
+renderGamingProfilesAndConfigs();
+updateSquadSplitCalculator();

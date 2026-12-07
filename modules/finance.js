@@ -1314,3 +1314,332 @@ renderFinanceModule = function () {
 window.computeQuincenaSnapshot = computeQuincenaSnapshot;
 window.renderQuincenaCard = renderQuincenaCard;
 window.renderFinanceModule = renderFinanceModule;
+
+// --- MEJORAS FINANZAS: SOBRES / METAS DE AHORRO + CALCULADORA ISV & RETENCIONES ---
+const FINANCE_GOALS_LOCAL_KEY = 'zen_finance_goals_v1';
+state.financeGoals = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FINANCE_GOALS_LOCAL_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+})();
+
+function saveLocalFinanceGoals() {
+  try {
+    localStorage.setItem(FINANCE_GOALS_LOCAL_KEY, JSON.stringify(state.financeGoals));
+  } catch (_) {}
+}
+
+async function loadFinanceGoalsFromCloud() {
+  if (!state.user || typeof sb === 'undefined') return;
+  try {
+    const { data, error } = await sb
+      .from('finance_goals')
+      .select('*')
+      .eq('user_id', state.user.id)
+      .order('created_at', { ascending: false });
+    if (!error && Array.isArray(data)) {
+      state.financeGoals = data.map((r) => ({
+        id: r.id,
+        title: r.title,
+        targetAmount: Number(r.target_amount) || 0,
+        currentAmount: Number(r.current_amount) || 0,
+        currency: r.currency || 'HNL',
+        accountId: r.account_id || '',
+        deadline: r.deadline || ''
+      }));
+      saveLocalFinanceGoals();
+      renderFinanceGoalsEnvelopes();
+    }
+  } catch (_) {}
+}
+
+function renderFinanceGoalsEnvelopes() {
+  const listEl = $('#fin-envelopes-list');
+  const accSel = $('#fin-env-account');
+  if (accSel) {
+    const prev = accSel.value;
+    accSel.innerHTML =
+      '<option value="">Sin cuenta vinculada</option>' +
+      (state.accounts || [])
+        .map((a) => `<option value="${escapeHTML(String(a.id))}">${escapeHTML(a.name)} (${escapeHTML(a.currency)})</option>`)
+        .join('');
+    if (prev) accSel.value = prev;
+  }
+
+  if (!listEl) return;
+  if (!state.financeGoals.length) {
+    listEl.innerHTML = '<li class="muted-text">Crea un sobre de ahorro (ej. Fondo Emergencia, Auto, PC) para seguir tu avance.</li>';
+    return;
+  }
+
+  listEl.innerHTML = state.financeGoals
+    .map((g) => {
+      const target = Math.max(0.01, Number(g.targetAmount) || 0);
+      const current = Math.max(0, Number(g.currentAmount) || 0);
+      const pct = Math.min(100, Math.round((current / target) * 100));
+      const rem = Math.max(0, target - current);
+      const linkedAcc = (state.accounts || []).find((a) => String(a.id) === String(g.accountId));
+
+      return `
+        <li class="glass-list-item" style="flex-direction:column; align-items:stretch; gap:0.4rem;">
+          <div class="bar-label-row">
+            <div>
+              <strong>${escapeHTML(g.title)}</strong>
+              ${linkedAcc ? `<span class="glass-pill" style="font-size:0.66rem; margin-left:0.35rem;">${escapeHTML(linkedAcc.name)}</span>` : ''}
+            </div>
+            <div style="display:flex; align-items:center; gap:0.35rem;">
+              <span class="glass-pill">${pct}%</span>
+              <button type="button" class="glass-btn primary" style="padding:0.18rem 0.5rem; font-size:0.72rem;" data-deposit-goal="${escapeHTML(String(g.id))}">+ Abonar</button>
+              <button type="button" class="icon-btn" data-del-goal="${escapeHTML(String(g.id))}" title="Eliminar sobre">✕</button>
+            </div>
+          </div>
+          <div style="height:6px; border-radius:999px; background:rgba(255,255,255,0.1); overflow:hidden;">
+            <div style="height:100%; width:${pct}%; background:${pct >= 100 ? '#10b981' : '#38bdf8'}; transition:width 250ms ease;"></div>
+          </div>
+          <div class="bar-label-row muted-text" style="font-size:0.74rem;">
+            <span>Ahorrado: <strong>${formatMoney(current, g.currency)}</strong> / ${formatMoney(target, g.currency)}</span>
+            <span>Falta: ${formatMoney(rem, g.currency)}</span>
+          </div>
+        </li>
+      `;
+    })
+    .join('');
+}
+
+function updateTaxCalculatorUI() {
+  const rawAmount = parseFloat($('#fin-tax-amount')?.value || '0') || 0;
+  const mode = $('#fin-tax-mode')?.value || 'add';
+  const isvRate = parseFloat($('#fin-tax-isv')?.value || '0.15') || 0;
+  const retRate = parseFloat($('#fin-tax-ret')?.value || '0') || 0;
+  const cur = state.financeCurrency || 'HNL';
+
+  let subtotal = rawAmount;
+  let isv = 0;
+
+  if (mode === 'included' && isvRate > 0) {
+    subtotal = rawAmount / (1 + isvRate);
+    isv = rawAmount - subtotal;
+  } else {
+    subtotal = rawAmount;
+    isv = subtotal * isvRate;
+  }
+
+  const retention = subtotal * retRate;
+  const netTotal = subtotal + isv - retention;
+
+  const outEl = $('#fin-tax-breakdown');
+  if (outEl) {
+    outEl.innerHTML = `
+      <div class="bar-label-row"><span>Subtotal gravable:</span><strong>${formatMoney(subtotal, cur)}</strong></div>
+      <div class="bar-label-row"><span>ISV (${Math.round(isvRate * 100)}%):</span><strong>+${formatMoney(isv, cur)}</strong></div>
+      <div class="bar-label-row"><span>Retención (${(retRate * 100).toFixed(1)}%):</span><strong>-${formatMoney(retention, cur)}</strong></div>
+      <div class="bar-label-row" style="margin-top:0.3rem; padding-top:0.3rem; border-top:1px solid rgba(255,255,255,0.12);">
+        <span>Total Neto:</span><strong style="color:var(--accent); font-size:0.95rem;">${formatMoney(netTotal, cur)}</strong>
+      </div>
+    `;
+  }
+  return { subtotal, isv, retention, netTotal, isvRate, retRate };
+}
+
+function injectFinanceEnvelopesAndTaxCards() {
+  const suite = $('#fin-pro-suite');
+  if (!suite || $('#fin-envelopes-card')) return;
+
+  const curOptions = SUPPORTED_CURRENCIES.map(
+    (c) => `<option value="${c.code}">${c.code}</option>`
+  ).join('');
+
+  const envelopesCard = document.createElement('article');
+  envelopesCard.id = 'fin-envelopes-card';
+  envelopesCard.className = 'glass-card widget-card hover-glass';
+  envelopesCard.innerHTML = `
+    <div class="widget-header">
+      <div class="header-title-group">
+        <h3>Sobres y Metas de Ahorro</h3>
+        <span class="glass-pill">Apartados</span>
+      </div>
+    </div>
+    <form id="fin-envelope-form" class="glass-form">
+      <div class="inline-form">
+        <input type="text" id="fin-env-title" placeholder="Meta (ej. Fondo Emergencia)" style="flex:1.6;" required />
+        <input type="number" id="fin-env-target" step="0.01" min="1" placeholder="Objetivo" style="flex:1;" required />
+        <select id="fin-env-currency" style="max-width:82px;">${curOptions}</select>
+      </div>
+      <div class="inline-form">
+        <select id="fin-env-account" style="flex:1;"></select>
+        <button type="submit" class="glass-btn primary">+ Crear Sobre</button>
+      </div>
+    </form>
+    <ul id="fin-envelopes-list" class="glass-list" style="max-height:220px;"></ul>
+  `;
+
+  const taxCard = document.createElement('article');
+  taxCard.id = 'fin-tax-card';
+  taxCard.className = 'glass-card widget-card hover-glass';
+  taxCard.innerHTML = `
+    <div class="widget-header">
+      <div class="header-title-group">
+        <h3>Calculadora ISV y Retenciones</h3>
+        <span class="glass-pill">SAR HN</span>
+      </div>
+    </div>
+    <div class="glass-form">
+      <div class="inline-form">
+        <input type="number" id="fin-tax-amount" step="0.01" min="0" placeholder="Monto base o total" style="flex:1.4;" />
+        <select id="fin-tax-mode" style="flex:1;">
+          <option value="add">+ Sumar ISV</option>
+          <option value="included">ISV Incluido</option>
+        </select>
+      </div>
+      <div class="inline-form">
+        <select id="fin-tax-isv" style="flex:1;">
+          <option value="0.15">ISV 15% (General)</option>
+          <option value="0.18">ISV 18% (Bebidas/Tabaco)</option>
+          <option value="0">Exento (0%)</option>
+        </select>
+        <select id="fin-tax-ret" style="flex:1;">
+          <option value="0">Sin Retención</option>
+          <option value="0.01">Retención 1%</option>
+          <option value="0.125">Retención ISR 12.5%</option>
+        </select>
+      </div>
+      <div id="fin-tax-breakdown" class="nested-glass-card" style="font-size:0.78rem;"></div>
+      <button type="button" id="fin-tax-apply-btn" class="glass-btn primary" style="justify-content:center;">Usar Total en Movimiento</button>
+    </div>
+  `;
+
+  suite.appendChild(envelopesCard);
+  suite.appendChild(taxCard);
+
+  $('#fin-envelope-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = ($('#fin-env-title')?.value || '').trim();
+    const targetAmount = parseFloat($('#fin-env-target')?.value || '0') || 0;
+    const currency = $('#fin-env-currency')?.value || 'HNL';
+    const accountId = $('#fin-env-account')?.value || '';
+    if (!title || targetAmount <= 0) return;
+
+    const goal = {
+      id: uid('goal'),
+      title,
+      targetAmount,
+      currentAmount: 0,
+      currency,
+      accountId,
+      deadline: ''
+    };
+
+    if (state.user && typeof sb !== 'undefined') {
+      try {
+        const { data } = await sb
+          .from('finance_goals')
+          .insert({
+            user_id: state.user.id,
+            title,
+            target_amount: targetAmount,
+            current_amount: 0,
+            currency,
+            account_id: accountId || null
+          })
+          .select()
+          .single();
+        if (data?.id) goal.id = data.id;
+      } catch (_) {}
+    }
+
+    state.financeGoals.unshift(goal);
+    saveLocalFinanceGoals();
+    e.target.reset();
+    renderFinanceGoalsEnvelopes();
+    showToast(`Sobre "${title}" creado.`);
+  });
+
+  ['fin-tax-amount', 'fin-tax-mode', 'fin-tax-isv', 'fin-tax-ret'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', updateTaxCalculatorUI);
+    document.getElementById(id)?.addEventListener('change', updateTaxCalculatorUI);
+  });
+
+  $('#fin-tax-apply-btn')?.addEventListener('click', () => {
+    const res = updateTaxCalculatorUI();
+    if (res.netTotal <= 0) {
+      showToast('Ingresa un monto en la calculadora primero.');
+      return;
+    }
+    const amtInp = $('#fin-tx-amount');
+    const descInp = $('#fin-tx-desc');
+    if (amtInp) amtInp.value = res.netTotal.toFixed(2);
+    if (descInp && !descInp.value.trim()) {
+      descInp.value = `Factura (Sub: ${res.subtotal.toFixed(2)} + ISV: ${res.isv.toFixed(2)})`;
+    }
+    amtInp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    descInp?.focus();
+    showToast('Monto calculado cargado en Registrar Movimiento.');
+  });
+
+  updateTaxCalculatorUI();
+  renderFinanceGoalsEnvelopes();
+}
+
+document.addEventListener('click', async (e) => {
+  const depBtn = e.target.closest('[data-deposit-goal]');
+  if (depBtn) {
+    const id = depBtn.dataset.depositGoal;
+    const goal = state.financeGoals.find((g) => String(g.id) === String(id));
+    if (!goal) return;
+    const raw = window.prompt(`¿Cuánto deseas abonar a "${goal.title}" (${goal.currency})?`, '500');
+    const addVal = parseFloat(raw || '0');
+    if (!addVal || addVal <= 0) return;
+
+    goal.currentAmount = Number(((Number(goal.currentAmount) || 0) + addVal).toFixed(2));
+    saveLocalFinanceGoals();
+
+    if (state.user && typeof sb !== 'undefined' && isUUID(String(goal.id))) {
+      try {
+        await sb.from('finance_goals').update({ current_amount: goal.currentAmount }).eq('id', goal.id);
+      } catch (_) {}
+    }
+
+    if (goal.accountId) {
+      const acc = (state.accounts || []).find((a) => String(a.id) === String(goal.accountId));
+      if (acc) {
+        const deducted = convertCurrency(addVal, goal.currency, acc.currency);
+        acc.balance = Number(((Number(acc.balance) || 0) - deducted).toFixed(2));
+        if (state.user && isUUID(String(acc.id))) {
+          sb.from('finance_accounts').update({ balance: acc.balance }).eq('id', acc.id).then(() => {});
+        }
+      }
+    }
+
+    renderFinanceGoalsEnvelopes();
+    if (typeof renderFinanceModule === 'function') renderFinanceModule();
+    showToast(`+${formatMoney(addVal, goal.currency)} abonados a ${goal.title}.`);
+    return;
+  }
+
+  const delGoalBtn = e.target.closest('[data-del-goal]');
+  if (delGoalBtn) {
+    const id = delGoalBtn.dataset.delGoal;
+    if (state.user && typeof sb !== 'undefined' && isUUID(String(id))) {
+      try {
+        await sb.from('finance_goals').delete().eq('id', id);
+      } catch (_) {}
+    }
+    state.financeGoals = state.financeGoals.filter((g) => String(g.id) !== String(id));
+    saveLocalFinanceGoals();
+    renderFinanceGoalsEnvelopes();
+    showToast('Sobre eliminado.');
+  }
+});
+
+const _prevRenderFinanceWithGoals = renderFinanceModule;
+renderFinanceModule = function () {
+  _prevRenderFinanceWithGoals();
+  injectFinanceEnvelopesAndTaxCards();
+  renderFinanceGoalsEnvelopes();
+  updateTaxCalculatorUI();
+};
+window.renderFinanceModule = renderFinanceModule;
+setTimeout(loadFinanceGoalsFromCloud, 1800);

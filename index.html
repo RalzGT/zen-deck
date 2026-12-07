@@ -1250,13 +1250,26 @@
             <div class="header-title-group">
               <span class="drag-handle" title="Arrastrar"><svg class="zen-ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
               <h3>Configs, Mods &amp; Parámetros</h3>
-              <span class="glass-pill">1-Clic Copiar</span>
+              <span class="glass-pill">1-Clic Compartir</span>
+              <button type="button" id="import-gaming-profile-btn" class="glass-btn" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Importar Perfil</button>
             </div>
             <div class="header-controls">
               <button type="button" class="icon-btn resize-btn hover-glass" data-resize="gaming-configs" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
               <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="gaming-configs" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
           </div>
+
+          <form id="gaming-profile-form" class="inline-form" style="flex-wrap:wrap; margin-bottom:0.55rem;">
+            <input type="text" id="gp-title-input" placeholder="Perfil (ej. REPO BepInEx Pack / JVM 8GB)" style="flex:1.2; min-width:150px;" required />
+            <select id="gp-cat-select" style="max-width:130px;">
+              <option value="Modpack">Modpack</option>
+              <option value="JVM / Launch">JVM / Launch</option>
+              <option value="Red / VPN">Red / VPN</option>
+              <option value="Hardware">Hardware / TDP</option>
+            </select>
+            <input type="text" id="gp-content-input" placeholder="Lista de mods, flags o parámetros..." style="flex:2; min-width:190px;" required />
+            <button type="submit" class="glass-btn primary">+ Guardar</button>
+          </form>
 
           <div id="gaming-configs-grid" class="links-grid"></div>
         </article>
@@ -1290,6 +1303,25 @@
           <div id="squad-result-box" class="squad-result-box muted-text">
             Escribe los nombres del grupo para armar equipos 2v2 / 3v3 o sortear quién crea la sala.
           </div>
+
+          <div class="nested-glass-card" style="margin-top:0.65rem;">
+            <div class="bar-label-row" style="margin-bottom:0.4rem;">
+              <strong style="font-size:0.82rem;">Divisor de Gastos Co-Op (4-Pack / Servidor)</strong>
+              <span id="squad-split-per-person" class="glass-pill" style="font-size:0.7rem;">0.00 / persona</span>
+            </div>
+            <div class="inline-form" style="flex-wrap:wrap; margin-bottom:0.4rem;">
+              <input type="text" id="squad-split-concept" placeholder="Concepto (ej. REPO 4-Pack)" style="flex:1.4; min-width:140px;" />
+              <input type="number" id="squad-split-total" step="0.01" min="0" placeholder="Total" style="width:95px;" />
+              <select id="squad-split-currency" style="width:78px;">
+                <option value="USD">USD</option>
+                <option value="HNL">HNL</option>
+              </select>
+              <input type="number" id="squad-split-count" min="1" max="20" value="4" title="Cantidad de personas" style="width:65px;" />
+              <button type="button" id="copy-squad-split-btn" class="glass-btn primary" style="padding:0.25rem 0.6rem; font-size:0.74rem;">Copiar Cobro</button>
+            </div>
+            <div id="squad-split-summary" class="muted-text" style="font-size:0.74rem;"></div>
+          </div>
+
           <div class="nested-glass-card" style="margin-top:0.65rem;">
             <div class="bar-label-row" style="margin-bottom:0.45rem;">
               <div style="display:flex; align-items:center; gap:0.4rem;"><strong style="font-size:0.82rem;">Sala Co-Op en Vivo</strong><span id="coop-room-code-badge" class="glass-pill" style="font-size:0.68rem;">Sala: squad-sps</span></div>
@@ -1357,9 +1389,12 @@
               <button type="button" class="nav-pill" style="padding:0.18rem 0.5rem; font-size:0.72rem;" data-insert-field="{{folio}}">+ Folio</button>
               <button type="button" class="nav-pill" style="padding:0.18rem 0.5rem; font-size:0.72rem;" data-insert-field="{{empresa}}">+ Empresa</button>
             </div>
-            <textarea id="snippet-code-input" rows="4" style="font-size: 0.84rem;" placeholder="Escribe aquí tu plantilla de correo, respuesta rápida o procedimiento..." required></textarea>
+            <textarea id="snippet-code-input" rows="4" style="font-size: 0.84rem;" placeholder="Escribe aquí tu plantilla o comando (soporta {{variable=valor_default}})..." required></textarea>
             <input type="text" id="snippet-notes-input" placeholder="Nota breve de uso o solución (opcional)..." />
-            <button type="submit" class="glass-btn primary hover-glass">Guardar Plantilla</button>
+            <div class="inline-form" style="gap:0.45rem;">
+              <button type="submit" id="snippet-submit-btn" class="glass-btn primary hover-glass" style="flex:1; justify-content:center;">Guardar Plantilla</button>
+              <button type="button" id="snippet-cancel-edit-btn" class="glass-btn hidden">Cancelar</button>
+            </div>
           </form>
         </article>
 
@@ -1371,13 +1406,19 @@
               <h3>Biblioteca de Plantillas y Guías</h3>
               <span id="snippets-count-pill" class="glass-pill">0 items</span>
               <button type="button" id="export-snippets-btn" class="glass-btn" style="padding:0.2rem 0.55rem; font-size:0.73rem;">Respaldo JSON</button>
+              <button type="button" id="import-snippets-btn" class="glass-btn" style="padding:0.2rem 0.55rem; font-size:0.73rem;">Importar JSON</button>
+              <input type="file" id="import-snippets-file" accept=".json,application/json" class="hidden" />
             </div>
             <div class="header-controls">
               <button type="button" class="icon-btn resize-btn hover-glass" data-resize="snippets-vault" title="Cambiar tamaño"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
               <button type="button" class="icon-btn hide-widget-btn hover-glass" data-hide="snippets-vault" title="Ocultar"><svg class="zen-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
-          <div id="snippet-tag-filters" class="pill-group" style="flex: 1;">
-              <button type="button" class="nav-pill active" data-stag="ALL">Todos</button><button type="button" class="nav-pill" data-stag="Correos">Correos</button>
+          </div>
+
+          <div class="inline-form" style="flex-wrap:wrap; margin-bottom:0.55rem;">
+            <div id="snippet-tag-filters" class="pill-group" style="flex: 1;">
+              <button type="button" class="nav-pill active" data-stag="ALL">Todos</button>
+              <button type="button" class="nav-pill" data-stag="Correos">Correos</button>
               <button type="button" class="nav-pill" data-stag="PowerShell">PowerShell</button>
               <button type="button" class="nav-pill" data-stag="Git">Git</button>
               <button type="button" class="nav-pill" data-stag="SQL">SQL</button>
