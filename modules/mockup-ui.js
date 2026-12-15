@@ -250,19 +250,27 @@
         }
       });
 
-    const recentMail = (state.mails || [])[0];
-    if (recentMail) {
-      items.push({
-        title: recentMail.subject || 'Nuevo mensaje',
-        sub: `${(recentMail.source || 'Gmail').toUpperCase()} · ${recentMail.from || 'Bandeja'}`,
-        pill: 'Correo',
-        pillClass: 'zd-pill'
+    (state.todos || [])
+      .filter((t) => !t.done && t.text)
+      .slice(0, 2)
+      .forEach((t) => {
+        items.push({
+          title: t.text,
+          sub: 'Tarea pendiente',
+          pill: 'Tarea',
+          pillClass: 'zd-pill'
+        });
       });
-    }
-
-    if (!items.length) return;
 
     const headerHTML = card.querySelector('.widget-header')?.outerHTML || '';
+    if (!items.length) {
+      card.innerHTML = `${headerHTML}
+        <div class="zd-muted" style="padding:8px 0; margin:auto 0;">
+          Todo al día · Sin eventos, pagos próximos ni tareas pendientes.
+        </div>`;
+      return;
+    }
+
     const rowsHTML = items.slice(0, 3).map((it) => `
       <div class="zd-row">
         <div style="min-width:0; flex:1;">
@@ -278,11 +286,28 @@
 
   function syncUnifiedInboxCard() {
     const listEl = document.getElementById('zd-unified-inbox-list');
-    if (!listEl || typeof state === 'undefined' || !Array.isArray(state.mails) || !state.mails.length) {
+    if (!listEl) return;
+
+    const allMails = (typeof state !== 'undefined' && Array.isArray(state.mails)) ? state.mails : [];
+    const matching = allMails.filter((m) => {
+      const src = (m.source || 'gmail').toLowerCase();
+      return activeDashboardMailFilter === 'ALL' || src === activeDashboardMailFilter;
+    });
+
+    if (!matching.length) {
+      const filterLabel = activeDashboardMailFilter === 'ALL' ? 'Gmail u Outlook' : activeDashboardMailFilter.toUpperCase();
+      listEl.innerHTML = `
+        <div class="nested-glass-card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:600; font-size:13px;">Sin correos reales en ${esc(filterLabel)}</div>
+            <div class="zd-muted">Conecta o sincroniza tu bandeja en Panel de Vida para mostrar mensajes reales.</div>
+          </div>
+          <button type="button" class="glass-btn" data-jump-module="life-module" style="padding:6px 12px; font-size:12px;">Ir a Panel de Vida</button>
+        </div>`;
       return;
     }
 
-    listEl.innerHTML = state.mails.slice(0, 5).map((mail, idx) => {
+    listEl.innerHTML = allMails.slice(0, 5).map((mail, idx) => {
       const src = (mail.source || 'gmail').toLowerCase();
       const sender = mail.from || 'Remitente';
       const initial = sender.replace(/["<]/g, '').trim().charAt(0).toUpperCase() || 'M';
@@ -307,6 +332,183 @@
         </div>
       `;
     }).join('');
+  }
+
+  function syncUpcomingBillsCard() {
+    const listEl = document.getElementById('zd-upcoming-bills-list');
+    const totalEl = document.getElementById('zd-upcoming-bills-total');
+    if (!listEl || typeof state === 'undefined') return;
+
+    const now = Date.now();
+    const upcoming = (state.plannedPayments || [])
+      .filter((p) => p.type === 'expense' && p.nextDate)
+      .map((p) => {
+        const dt = new Date(`${p.nextDate}T12:00:00`);
+        const diffDays = Math.ceil((dt.getTime() - now) / 86400000);
+        const amountHNL = toHNL(p.amount, p.currency || 'HNL');
+        return { ...p, diffDays, amountHNL };
+      })
+      .filter((p) => p.diffDays >= -2 && p.diffDays <= 15)
+      .sort((a, b) => a.diffDays - b.diffDays);
+
+    const sumHNL = upcoming.reduce((acc, it) => acc + it.amountHNL, 0);
+    if (totalEl) totalEl.textContent = formatMoneyGlobal(sumHNL);
+
+    if (!upcoming.length) {
+      listEl.innerHTML = '<div class="zd-muted" style="margin:auto 0;">Sin obligaciones programadas en los próximos 15 días.</div>';
+      return;
+    }
+
+    listEl.innerHTML = upcoming.slice(0, 3).map((p) => {
+      const badge = p.diffDays <= 0 ? 'Hoy' : p.diffDays === 1 ? 'Mañana' : `En ${p.diffDays} d`;
+      const cls = p.diffDays <= 2 ? 'zd-pill zd-pill-danger' : 'zd-pill zd-pill-warning';
+      return `
+        <div class="zd-row">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(p.title)}</div>
+            <div class="zd-muted">${esc(formatMoneyGlobal(p.amountHNL))} · ${esc(p.nextDate)}</div>
+          </div>
+          <span class="${cls}">${esc(badge)}</span>
+        </div>`;
+    }).join('');
+  }
+
+  function syncDailyScoreCard() {
+    const valEl = document.getElementById('zd-daily-score-val');
+    const pillEl = document.getElementById('zd-daily-score-pill');
+    const barEl = document.getElementById('zd-daily-score-bar');
+    const subEl = document.getElementById('zd-daily-score-sub');
+    const metaEl = document.getElementById('zd-daily-score-meta');
+    if (!valEl || typeof state === 'undefined') return;
+
+    const todos = state.todos || [];
+    const todoRatio = todos.length ? todos.filter((t) => t.done).length / todos.length : 0.5;
+    const habits = state.habits || [];
+    const habitRatio = habits.length ? habits.filter((h) => h.done).length / habits.length : 0.5;
+    const pomoSessions = Number(state.pomodoro?.sessionsToday) || 0;
+    const pomoRatio = Math.min(1, pomoSessions / 2);
+
+    const cfg = getAppSettings();
+    const limitHNL = Math.max(1, Number(cfg.dailyBudget) || 500);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let spentToday = 0;
+    (state.transactions || []).forEach((tx) => {
+      if (tx.type === 'expense' && String(tx.date || '').startsWith(todayStr)) {
+        spentToday += toHNL(tx.amount, tx.currency || 'HNL');
+      }
+    });
+    const budgetRatio = spentToday <= limitHNL ? 1 : Math.max(0, 1 - (spentToday - limitHNL) / limitHNL);
+
+    const score = Math.round((todoRatio * 30) + (habitRatio * 25) + (pomoRatio * 20) + (budgetRatio * 25));
+    valEl.textContent = `${score} / 100`;
+    if (pillEl) {
+      pillEl.textContent = `${score} %`;
+      pillEl.className = `zd-pill ${score >= 70 ? 'zd-pill-success' : score >= 45 ? 'zd-pill-warning' : 'zd-pill-danger'}`;
+    }
+    if (barEl) barEl.style.width = `${score}%`;
+    if (subEl) {
+      const doneT = todos.filter((t) => t.done).length;
+      const doneH = habits.filter((h) => h.done).length;
+      subEl.textContent = `Tareas ${doneT}/${todos.length} · Hábitos ${doneH}/${habits.length}`;
+    }
+    if (metaEl) metaEl.textContent = `${pomoSessions} sesión(es) enfoque hoy`;
+  }
+
+  function initNewDashboardWidgets() {
+    if (window.__zdNewWidgetsBound) return;
+    window.__zdNewWidgetsBound = true;
+
+    document.querySelectorAll('[data-zd-mail-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => syncUnifiedInboxCard());
+    });
+
+    document.getElementById('zd-open-immersive-focus-btn')?.addEventListener('click', () => {
+      if (typeof openFocusMode === 'function') openFocusMode();
+      else document.getElementById('open-focus-mode-btn')?.click();
+    });
+
+    const kindSel = document.getElementById('zd-qc-kind');
+    const amtInp = document.getElementById('zd-qc-amount');
+    kindSel?.addEventListener('change', () => {
+      const needsAmount = kindSel.value === 'expense' || kindSel.value === 'income';
+      if (amtInp) amtInp.style.display = needsAmount ? '' : 'none';
+    });
+
+    document.getElementById('zd-quick-capture-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const kind = kindSel?.value || 'todo';
+      const text = document.getElementById('zd-qc-text')?.value.trim() || '';
+      const rawAmount = parseFloat(amtInp?.value || '0');
+      if (!text) return;
+
+      if (kind === 'todo') {
+        const todoInp = document.getElementById('todo-input');
+        const todoForm = document.getElementById('todo-form');
+        if (todoInp && todoForm) {
+          todoInp.value = text;
+          todoForm.requestSubmit();
+        }
+      } else if (kind === 'note') {
+        const pad = document.getElementById('quick-scratchpad-input');
+        if (pad) {
+          pad.value = (pad.value ? `${pad.value}\n` : '') + `• ${text}`;
+          pad.dispatchEvent(new Event('input'));
+          if (typeof showToast === 'function') showToast('Nota guardada y sincronizada.');
+        }
+      } else if (kind === 'expense' || kind === 'income') {
+        if (!rawAmount || rawAmount <= 0) {
+          if (typeof showToast === 'function') showToast('Ingresa un monto válido.');
+          return;
+        }
+        const cur = getAppSettings().baseCurrency || 'HNL';
+        const acc = (state.accounts || []).find((a) => a.currency === cur) || state.accounts?.[0] || null;
+        const cat = (state.categories || []).find((c) => c.type === kind) || state.categories?.[0] || null;
+        const finalCur = acc?.currency || cur;
+        const finalAmt = (acc && acc.currency !== cur && typeof convertCurrency === 'function')
+          ? convertCurrency(rawAmount, cur, acc.currency)
+          : rawAmount;
+        const txDate = new Date().toISOString().slice(0, 10);
+        let txId = `tx-${Date.now()}`;
+
+        if (typeof sb !== 'undefined' && state.user) {
+          const { data } = await sb.from('finance_transactions').insert({
+            user_id: state.user.id,
+            account_id: (acc && typeof isUUID === 'function' && isUUID(acc.id)) ? acc.id : null,
+            category_id: (cat && typeof isUUID === 'function' && isUUID(cat.id)) ? cat.id : null,
+            type: kind,
+            amount: finalAmt,
+            currency: finalCur,
+            description: text,
+            tx_date: txDate,
+            is_recurring: false
+          }).select().single();
+          if (data?.id) txId = data.id;
+        }
+        if (acc) {
+          acc.balance = Number(acc.balance || 0) + (kind === 'income' ? finalAmt : -finalAmt);
+          if (typeof sb !== 'undefined' && state.user && typeof isUUID === 'function' && isUUID(acc.id)) {
+            await sb.from('finance_accounts').update({ balance: acc.balance }).eq('id', acc.id);
+          }
+        }
+        state.transactions.unshift({
+          id: txId,
+          accountId: acc?.id || '',
+          categoryId: cat?.id || '',
+          type: kind,
+          amount: finalAmt,
+          currency: finalCur,
+          description: text,
+          recurring: false,
+          date: txDate
+        });
+        if (typeof renderFinanceModule === 'function') renderFinanceModule();
+        if (typeof showToast === 'function') showToast(`${kind === 'income' ? 'Ingreso' : 'Gasto'} registrado en Supabase.`);
+      }
+
+      e.target.reset();
+      if (amtInp) amtInp.style.display = (kindSel?.value === 'todo' || kindSel?.value === 'note') ? 'none' : '';
+      runAllSyncs();
+    });
   }
 
   async function syncParleysTodayCard() {
@@ -1124,6 +1326,8 @@ function bindCardSpotlight() {
     syncTuDiaCard();
     syncUnifiedInboxCard();
     syncParleysTodayCard();
+    syncUpcomingBillsCard();
+    syncDailyScoreCard();
   }
 
   window.syncZenMockupDashboard = runAllSyncs;
@@ -1141,6 +1345,7 @@ function bindCardSpotlight() {
     bindCardSpotlight();
     bindNavigationAndActions();
     initPhase2BlockA();
+    initNewDashboardWidgets();
     hookLiveRenderers();
     runAllSyncs();
     syncNotificationBadge();

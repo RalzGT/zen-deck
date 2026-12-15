@@ -386,7 +386,7 @@
           <div class="zd-muted" style="font-size:11px; margin-top:auto;">Estimada: calculada por Zen Deck, no es cuota de casa.</div>
         </article>
 
-        <!-- 7. BANDEJA UNIFICADA (Span 7) -->
+        <!-- 7. BANDEJA UNIFICADA (Span 7 - Solo datos reales sincronizados) -->
         <article class="glass-card widget-card zen-widget zd-span-7" draggable="true" data-widget-id="unified-inbox" data-widget-title="Bandeja unificada" data-default-size="2x1">
           <div class="zd-row">
             <h3 class="zd-section-label">Bandeja unificada</h3>
@@ -397,40 +397,65 @@
             </div>
           </div>
 
-          <div id="zd-unified-inbox-list" style="display:flex; flex-direction:column; gap:12px;">
-            <div class="zd-row zd-inbox-item" data-source="gmail">
-              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
-                <div class="zd-avatar-circle">C</div>
-                <div style="min-width:0;">
-                  <div style="font-weight:600;">Claro Honduras</div>
-                  <div class="zd-muted">Tu factura de diciembre ya está disponible</div>
-                </div>
+          <div id="zd-unified-inbox-list" style="display:flex; flex-direction:column; gap:10px; margin-top:4px;">
+            <div class="nested-glass-card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:600; font-size:13px;">Sin correos sincronizados aún</div>
+                <div class="zd-muted">Conecta tu cuenta de Gmail u Outlook en Panel de Vida para ver mensajes reales.</div>
               </div>
-              <span class="zd-pill zd-pill-warning">Cobro detectado · L 890</span>
-            </div>
-
-            <div class="zd-row zd-inbox-item" data-source="outlook">
-              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
-                <div class="zd-avatar-circle">M</div>
-                <div style="min-width:0;">
-                  <div style="font-weight:600;">Marta López</div>
-                  <div class="zd-muted">Propuesta del proyecto, versión final</div>
-                </div>
-              </div>
-              <span class="zd-muted">11:42</span>
-            </div>
-
-            <div class="zd-row zd-inbox-item" data-source="gmail">
-              <div style="display:flex; gap:12px; align-items:center; min-width:0;">
-                <div class="zd-avatar-circle">G</div>
-                <div style="min-width:0;">
-                  <div style="font-weight:600;">GitHub</div>
-                  <div class="zd-muted">Actions: Actualizar Parleys Diarios completado</div>
-                </div>
-              </div>
-              <span class="zd-muted">06:03</span>
+              <button type="button" class="glass-btn" data-jump-module="life-module" style="padding:6px 12px; font-size:12px;">Vincular correo</button>
             </div>
           </div>
+        </article>
+
+        <!-- 7B. RADAR DE PRÓXIMOS PAGOS REALES (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="upcoming-bills" data-widget-title="Próximos pagos (15d)" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Próximos pagos (15d)</h3>
+            <span id="zd-upcoming-bills-total" class="zd-pill">L 0</span>
+          </div>
+          <div id="zd-upcoming-bills-list" style="display:flex; flex-direction:column; gap:8px; flex:1;">
+            <div class="zd-muted">Sin obligaciones programadas en los próximos 15 días.</div>
+          </div>
+          <button type="button" class="zd-btn-dashed" data-jump-module="finance-module" style="height:36px; font-size:12px;">Gestionar en Finanzas</button>
+        </article>
+
+        <!-- 7C. PULSO & SCORE DIARIO ZEN (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="daily-score" data-widget-title="Pulso & Score del día" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Score del día</h3>
+            <span id="zd-daily-score-pill" class="zd-pill zd-pill-success">0 %</span>
+          </div>
+          <div id="zd-daily-score-val" style="font: 600 32px var(--zd-font-display); line-height:1.1;">0 / 100</div>
+          <div id="zd-daily-score-sub" class="zd-muted">Tareas, hábitos, foco y presupuesto de hoy</div>
+          <div class="prob-bar-bg" style="margin-top:4px;">
+            <div id="zd-daily-score-bar" class="prob-bar-fill income-fill" style="width:0%;"></div>
+          </div>
+          <div class="zd-row" style="margin-top:auto; padding-top:4px;">
+            <span id="zd-daily-score-meta" class="zd-muted">0 pomodoros hoy</span>
+            <button type="button" id="zd-open-immersive-focus-btn" class="glass-btn" style="padding:5px 10px; font-size:12px;">Modo Enfoque</button>
+          </div>
+        </article>
+
+        <!-- 7D. CAPTURA RELÁMPAGO 1-CLIC (Span 4) -->
+        <article class="glass-card widget-card zen-widget zd-span-4" draggable="true" data-widget-id="quick-capture" data-widget-title="Captura relámpago" data-default-size="1x1">
+          <div class="zd-row">
+            <h3 class="zd-section-label">Captura relámpago</h3>
+            <span class="zd-pill">Supabase Sync</span>
+          </div>
+          <form id="zd-quick-capture-form" class="glass-form" style="margin-top:2px;">
+            <div class="inline-form">
+              <select id="zd-qc-kind" style="max-width:46%;">
+                <option value="expense">Gasto rápido</option>
+                <option value="income">Ingreso rápido</option>
+                <option value="todo">Nueva tarea</option>
+                <option value="note">Nota rápida</option>
+              </select>
+              <input type="number" id="zd-qc-amount" step="0.01" min="0.01" placeholder="Monto (L)" />
+            </div>
+            <input type="text" id="zd-qc-text" placeholder="Concepto, tarea o nota..." required />
+            <button type="submit" class="glass-btn primary" style="width:100%; justify-content:center;">Guardar ahora</button>
+          </form>
         </article>
 
         <!-- 8. TAREAS (Span 5) -->

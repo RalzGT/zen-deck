@@ -1661,9 +1661,99 @@ body.layout-locked .resize-btn {
 /* ==========================================================================
    CORRECCIÓN INTEGRAL MODO CLARO (LIGHT MODE) + FASE 2 BLOQUE A
    ========================================================================== */
+/* 1. Fix global de scroll en modales al 100% de zoom + cabecera/pie fijos */
+.modal-card {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  max-height: calc(100dvh - 32px) !important;
+  overscroll-behavior: contain;
+}
+
+#layout-modal .modal-card {
+  max-width: 620px !important;
+}
+
+#layout-modal .modal-card > .widget-header:first-child {
+  position: sticky;
+  top: -18px;
+  z-index: 10;
+  margin: -18px -18px 14px !important;
+  padding: 14px 18px 12px !important;
+  background: rgba(14, 22, 38, 0.96);
+  border-bottom: 1px solid var(--zd-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#layout-modal .modal-card > .inline-form:last-child {
+  position: sticky;
+  bottom: -18px;
+  z-index: 10;
+  margin: 14px -18px -18px !important;
+  padding: 12px 18px 14px !important;
+  background: rgba(14, 22, 38, 0.96);
+  border-top: 1px solid var(--zd-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#layout-modules-list,
+#layout-widgets-list {
+  max-height: 200px !important;
+}
+
+/* 2. Limpiar contenedor .module-nav dentro de la barra lateral (Modo Oscuro y Claro) */
+.zd-sidebar-nav.module-nav {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  align-items: stretch !important;
+  flex-wrap: nowrap !important;
+  box-shadow: none !important;
+}
+
+.zd-sidebar-nav .nav-pill {
+  width: 100% !important;
+}
+
+/* Permitir activar los 5 widgets complementarios desde Personalizar Vista */
+#dashboard-module [data-widget-id="pomodoro"]:not(.hidden),
+#dashboard-module [data-widget-id="habits"]:not(.hidden),
+#dashboard-module [data-widget-id="scratchpad"]:not(.hidden),
+#dashboard-module [data-widget-id="links"]:not(.hidden),
+#dashboard-module [data-widget-id="reminders"]:not(.hidden) {
+  display: flex !important;
+}
+
+/* 3. Corrección integral de Modo Claro en todos los módulos y componentes */
+html:has(body[data-theme="light"]) {
+  --zd-bg-canvas: #F3F6FC;
+  --bg-base: #F3F6FC;
+  background: #F3F6FC !important;
+}
+
+body[data-theme="light"] {
+  --zd-success-bg: #DCFCE7;
+  --zd-success-text: #047857;
+  --zd-warning-bg: #FEF3C7;
+  --zd-warning-text: #B45309;
+  --zd-danger-bg: #FFE4E6;
+  --zd-danger-text: #BE123C;
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --bg-nested: #F4F7FE;
+  --bg-hover: #E9EFFB;
+  --text-muted: #64748B;
+}
+
 body[data-theme="light"] .zd-sidebar {
-  background: rgba(255, 255, 255, 0.94) !important;
+  background: rgba(255, 255, 255, 0.95) !important;
   border-right: 1px solid #D7E1F2 !important;
+}
+
+body[data-theme="light"] .module-nav:not(.zd-sidebar-nav) {
+  background: #EEF3FC !important;
+  border-color: #D7E1F2 !important;
 }
 
 body[data-theme="light"] .zd-sidebar-nav .nav-pill {
@@ -1678,7 +1768,36 @@ body[data-theme="light"] .zd-sidebar-nav .nav-pill:hover {
 body[data-theme="light"] .zd-sidebar-nav .nav-pill.active {
   background: #E2EBFC !important;
   color: #0F172A !important;
-  box-shadow: inset 0 0 0 1px #BFD0F2, 0 8px 20px -12px rgba(59, 130, 246, 0.35) !important;
+  box-shadow: inset 0 0 0 1px #BFD0F2, 0 8px 20px -12px rgba(59, 130, 246, 0.28) !important;
+}
+
+body[data-theme="light"] .parley-card,
+body[data-theme="light"] .catra-topbar,
+body[data-theme="light"] .catra-hero,
+body[data-theme="light"] .catra-market-box,
+body[data-theme="light"] .catra-boost-card,
+body[data-theme="light"] .catra-stats-drawer,
+body[data-theme="light"] .snippet-card,
+body[data-theme="light"] .appearance-panel,
+body[data-theme="light"] .advanced-settings-box {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: #D7E1F2 !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] .catra-hero-league,
+body[data-theme="light"] .catra-team-name,
+body[data-theme="light"] .catra-market-title,
+body[data-theme="light"] .catra-boost-legs,
+body[data-theme="light"] .widget-header h3,
+body[data-theme="light"] .header-title-group h3 {
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] #layout-modal .modal-card > .widget-header:first-child,
+body[data-theme="light"] #layout-modal .modal-card > .inline-form:last-child {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: #D7E1F2 !important;
 }
 
 body[data-theme="light"] .zd-sync-card,
@@ -1691,6 +1810,11 @@ body[data-theme="light"] .focus-ambient-box,
 body[data-theme="light"] .glass-list li,
 body[data-theme="light"] .seg-control,
 body[data-theme="light"] .odd-chip,
+body[data-theme="light"] .snippet-code-block,
+body[data-theme="light"] .link-tile,
+body[data-theme="light"] .pulse-tile,
+body[data-theme="light"] .coop-cand-row,
+body[data-theme="light"] .theme-swatch-btn,
 body[data-theme="light"] input[type="text"],
 body[data-theme="light"] input[type="number"],
 body[data-theme="light"] input[type="email"],
@@ -1707,18 +1831,44 @@ body[data-theme="light"] textarea {
   color: #0F172A !important;
 }
 
+body[data-theme="light"] select option {
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+body[data-theme="light"] input[type="checkbox"]::before {
+  background: #FFFFFF;
+}
+
 body[data-theme="light"] .seg-btn.active,
-body[data-theme="light"] .glass-btn,
+body[data-theme="light"] .glass-btn:not(.primary):not(.danger),
 body[data-theme="light"] .zd-icon-square,
-body[data-theme="light"] .zd-search-trigger {
+body[data-theme="light"] .zd-search-trigger,
+body[data-theme="light"] .widget-move-btn {
   background: #FFFFFF !important;
   border-color: #CBD7EE !important;
   color: #0F172A !important;
 }
 
-body[data-theme="light"] .glass-btn:hover,
+body[data-theme="light"] .glass-btn:not(.primary):not(.danger):hover,
 body[data-theme="light"] .zd-icon-square:hover {
   background: #E9EFFB !important;
+}
+
+body[data-theme="light"] .zen-toast,
+body[data-theme="light"] .zen-help-popover,
+body[data-theme="light"] .zen-cmd-dialog,
+body[data-theme="light"] .zen-fab-cmd,
+body[data-theme="light"] .zd-mobile-bottom-nav,
+body[data-theme="light"] .mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: #CBD7EE !important;
+  color: #0F172A !important;
+}
+
+body[data-theme="light"] .zen-cmd-input,
+body[data-theme="light"] .zen-cmd-item {
+  color: #0F172A !important;
 }
 
 body[data-theme="light"] .zd-main::before {
