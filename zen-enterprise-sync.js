@@ -53,15 +53,72 @@
   /* ------------------------------------------------------------------------
      1. INDICADOR VISUAL DE ESTADO DE SINCRONIZACIÓN
      ------------------------------------------------------------------------ */
-  function setSyncIndicator(status, label) {
-    const badge = document.getElementById('zen-sync-badge');
-    const textEl = document.getElementById('zen-sync-text');
-    if (!badge || !textEl) return;
+  function ensureMobileSyncPill() {
+    if (!document.getElementById('zen-sync-pill-style')) {
+      const st = document.createElement('style');
+      st.id = 'zen-sync-pill-style';
+      st.textContent = `
+        #zen-mobile-sync-pill { display: none; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--zd-border); background: var(--zd-bg-surface); color: var(--zd-text-secondary); font: 600 11px var(--zd-font-sans); cursor: pointer; }
+        #zen-mobile-sync-pill .zd-mob-sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--zd-success-text); flex-shrink: 0; }
+        @media (max-width: 960px) { #zen-mobile-sync-pill { display: inline-flex; } }
+      `;
+      document.head.appendChild(st);
+    }
 
-    badge.classList.remove('is-syncing', 'is-offline');
-    if (status === 'syncing') badge.classList.add('is-syncing');
-    if (status === 'offline') badge.classList.add('is-offline');
-    textEl.textContent = label;
+    const syncCard = document.querySelector('.zd-sync-card');
+    if (syncCard && !syncCard.dataset.manualSyncBound) {
+      syncCard.dataset.manualSyncBound = '1';
+      syncCard.style.cursor = 'pointer';
+      syncCard.title = 'Clic para sincronizar ahora con Supabase';
+      syncCard.addEventListener('click', (e) => {
+        if (e.target.closest('#logout-btn')) return;
+        pullFullCloudSnapshot(false);
+        if (typeof window.showToast === 'function') window.showToast('Sincronizando con Supabase...');
+      });
+    }
+
+    let mobPill = document.getElementById('zen-mobile-sync-pill');
+    const controls = document.querySelector('.zd-topbar-controls');
+    if (!mobPill && controls) {
+      mobPill = document.createElement('button');
+      mobPill.type = 'button';
+      mobPill.id = 'zen-mobile-sync-pill';
+      mobPill.title = 'Estado de sincronización (toca para actualizar)';
+      mobPill.innerHTML = '<span class="zd-mob-sync-dot"></span><span id="zen-mobile-sync-label">Online</span>';
+      mobPill.addEventListener('click', () => {
+        pullFullCloudSnapshot(false);
+        if (typeof window.showToast === 'function') window.showToast('Sincronizando con Supabase...');
+      });
+      controls.prepend(mobPill);
+    }
+    return mobPill;
+  }
+
+  function setSyncIndicator(status, label) {
+    const mobPill = ensureMobileSyncPill();
+    const textEl = document.getElementById('zen-sync-text');
+    const subEl = document.querySelector('.zd-sync-card .zd-muted');
+    const dotEl = document.querySelector('.zd-sync-dot');
+    const mobDot = mobPill?.querySelector('.zd-mob-sync-dot');
+    const mobLbl = document.getElementById('zen-mobile-sync-label');
+
+    const color = status === 'offline' ? '#FFB257' : status === 'syncing' ? '#38BDF8' : 'var(--zd-success-text)';
+    if (dotEl) dotEl.style.background = color;
+    if (mobDot) mobDot.style.background = color;
+    if (textEl) textEl.textContent = label;
+
+    const nowTime = new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+    if (subEl) {
+      subEl.textContent =
+        status === 'offline'
+          ? 'Modo local sin red'
+          : status === 'syncing'
+            ? 'Enviando a Supabase...'
+            : `Supabase · ${nowTime}`;
+    }
+    if (mobLbl) {
+      mobLbl.textContent = status === 'offline' ? 'Offline' : status === 'syncing' ? 'Sync...' : 'Online';
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -525,7 +582,10 @@
 
     const toggleBtn = document.getElementById('workspace-mode-toggle-btn');
     if (toggleBtn) {
-      toggleBtn.querySelector('span').textContent = isExecutive ? 'Modo Ejecutivo' : 'Vista Completa';
+      const labelTxt = isExecutive ? 'Modo Ejecutivo' : 'Vista Completa';
+      const spanEl = toggleBtn.querySelector('span');
+      if (spanEl) spanEl.textContent = labelTxt;
+      else toggleBtn.textContent = labelTxt;
     }
 
     if (hiddenSet.has(state.activeModule) && typeof window.switchModule === 'function') {
@@ -804,6 +864,8 @@
   /* ------------------------------------------------------------------------
      7. SINCRONIZACIÓN ATÓMICA DE PERFIL (ELIMINA RACE CONDITIONS EN profiles)
      ------------------------------------------------------------------------ */
+  let realtimePullTimer = null;
+
   window.syncProfileToSupabase = function unifiedAtomicProfileSync() {
     if (typeof window.saveLocalPrefs === 'function') window.saveLocalPrefs();
     if (!state.user || !state.hydrationComplete) return;
@@ -840,7 +902,12 @@
             hiddenModules: state.hiddenModules || EXECUTIVE_DEFAULT_HIDDEN,
             workspaceMode: state.workspaceMode || 'executive',
             rouletteManual: state.rouletteManualItems || [],
-            gamingSquad: state.gamingSquad || {}
+            rouletteHistory: (state.rouletteHistory || []).slice(0, 20),
+            gamingSessionHistory: (state.gamingSessionHistory || []).slice(0, 30),
+            gamingProfiles: (state.gamingProfiles || []).slice(0, 40),
+            gamingSquad: state.gamingSquad || {},
+            favoriteTeams: state.favoriteTeams || [],
+            placedParleys: (state.placedParleys || []).slice(0, 50)
           }
         };
 
@@ -874,9 +941,9 @@
           if (upsertErr) throw upsertErr;
         }
 
-        setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+        setSyncIndicator('synced', 'Sincronizado');
         const padStatus = document.getElementById('scratchpad-status');
-        if (padStatus) padStatus.textContent = 'Sincronizado en la nube';
+        if (padStatus) padStatus.textContent = 'Sincronizado';
       } catch (_) {
         setSyncIndicator(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sincronizado' : 'Sin conexión');
       }
@@ -889,18 +956,21 @@
   async function pullFullCloudSnapshot(silent = true) {
     if (!state.user || isPullingCloud || !navigator.onLine) return;
     isPullingCloud = true;
-    if (!silent) setSyncIndicator('syncing', 'Actualizando dispositivos...');
+    if (!silent) setSyncIndicator('syncing', 'Actualizando...');
 
     const uidVal = state.user.id;
     try {
-      const [profRes, accRes, txRes, planRes, todoRes, remRes, linkRes] = await Promise.all([
+      const [profRes, accRes, txRes, planRes, todoRes, remRes, linkRes, gameRes, snipRes, goalRes] = await Promise.all([
         sb.from('profiles').select('*').eq('id', uidVal).maybeSingle(),
         sb.from('finance_accounts').select('*').eq('user_id', uidVal).order('created_at', { ascending: true }),
         sb.from('finance_transactions').select('*').eq('user_id', uidVal).order('tx_date', { ascending: false }),
         sb.from('finance_planned').select('*').eq('user_id', uidVal).order('next_date', { ascending: true }),
         sb.from('todos').select('*').eq('user_id', uidVal).order('created_at', { ascending: false }),
         sb.from('reminders').select('*').eq('user_id', uidVal),
-        sb.from('quick_links').select('*').eq('user_id', uidVal)
+        sb.from('quick_links').select('*').eq('user_id', uidVal),
+        sb.from('gaming_items').select('*').eq('user_id', uidVal).order('created_at', { ascending: false }),
+        sb.from('tech_snippets').select('*').eq('user_id', uidVal).order('created_at', { ascending: false }),
+        sb.from('finance_goals').select('*').eq('user_id', uidVal).order('created_at', { ascending: false })
       ]);
 
       if (profRes?.data) {
@@ -913,6 +983,15 @@
         if (Array.isArray(prefs.hiddenModules)) {
           state.hiddenModules = prefs.hiddenModules;
           localStorage.setItem(getUserModulesStorageKey(), JSON.stringify(prefs.hiddenModules));
+        }
+        if (Array.isArray(prefs.gamingProfiles) && prefs.gamingProfiles.length) {
+          state.gamingProfiles = prefs.gamingProfiles;
+        }
+        if (Array.isArray(prefs.favoriteTeams) && prefs.favoriteTeams.length) {
+          state.favoriteTeams = prefs.favoriteTeams;
+        }
+        if (Array.isArray(prefs.placedParleys) && prefs.placedParleys.length && !(state.placedParleys || []).length) {
+          state.placedParleys = prefs.placedParleys;
         }
         applyWorkspaceModeUI();
       }
@@ -979,21 +1058,59 @@
         }));
       }
 
+      if (!gameRes?.error && Array.isArray(gameRes?.data)) {
+        state.gamingItems = gameRes.data.map((r) => ({
+          id: r.id,
+          title: r.title,
+          mode: r.mode || 'Co-Op',
+          status: r.status || 'playing',
+          hoursPlayed: Number(r.hours_played) || 0,
+          notes: r.notes || ''
+        }));
+      }
+
+      if (!snipRes?.error && Array.isArray(snipRes?.data)) {
+        state.techSnippets = snipRes.data.map((r) => ({
+          id: r.id,
+          title: r.title,
+          tag: r.tag || 'PowerShell',
+          code: r.code || '',
+          notes: r.notes || ''
+        }));
+      }
+
+      if (!goalRes?.error && Array.isArray(goalRes?.data)) {
+        state.financeGoals = goalRes.data.map((r) => ({
+          id: r.id,
+          title: r.title,
+          targetAmount: Number(r.target_amount) || 0,
+          currentAmount: Number(r.current_amount) || 0,
+          currency: r.currency || 'HNL',
+          accountId: r.account_id || '',
+          deadline: r.deadline || ''
+        }));
+      }
+
       if (typeof window.renderTodos === 'function') window.renderTodos();
       if (typeof window.renderReminders === 'function') window.renderReminders();
       if (typeof window.renderLinks === 'function') window.renderLinks();
       if (typeof window.renderHabits === 'function') window.renderHabits();
       if (typeof window.renderScratchpad === 'function') window.renderScratchpad();
       if (typeof window.renderFinanceModule === 'function') window.renderFinanceModule();
+      if (typeof window.renderGamingModule === 'function') window.renderGamingModule();
+      if (typeof window.renderSnippetsModule === 'function') window.renderSnippetsModule();
       if (typeof window.updatePulseWidget === 'function') window.updatePulseWidget();
+      if (typeof window.syncZenMockupDashboard === 'function') window.syncZenMockupDashboard();
 
-      setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+      setSyncIndicator('synced', 'Sincronizado');
     } catch (_) {
       setSyncIndicator(navigator.onLine ? 'synced' : 'offline', navigator.onLine ? 'Sincronizado' : 'Sin conexión');
     } finally {
       isPullingCloud = false;
     }
   }
+
+  window.forceZenCloudSync = () => pullFullCloudSnapshot(false);
 
   function setupRealtimeSync(userId) {
     if (!userId || realtimeUserId === userId) return;
@@ -1008,10 +1125,13 @@
       'finance_accounts',
       'finance_transactions',
       'finance_planned',
+      'finance_goals',
       'todos',
       'reminders',
       'quick_links',
-      'custom_widgets'
+      'custom_widgets',
+      'gaming_items',
+      'tech_snippets'
     ];
 
     let channel = sb.channel(`zen-sync-${userId}`);
@@ -1021,18 +1141,18 @@
         'postgres_changes',
         { event: '*', schema: 'public', table: tbl, filter: `${filterCol}=eq.${userId}` },
         () => {
-          pullFullCloudSnapshot(true);
+          clearTimeout(realtimePullTimer);
+          realtimePullTimer = setTimeout(() => pullFullCloudSnapshot(true), 450);
         }
       );
     });
 
     realtimeChannel = channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
-        setSyncIndicator('synced', 'Sincronizado · Tiempo real');
+        setSyncIndicator('synced', 'Sincronizado');
       }
     });
   }
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.user) {
       pullFullCloudSnapshot(false);

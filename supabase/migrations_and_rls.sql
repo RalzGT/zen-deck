@@ -10,6 +10,7 @@ ALTER TABLE public.profiles
 CREATE OR REPLACE FUNCTION public.zen_set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = public
 AS $$
 BEGIN
   NEW.updated_at = now();
@@ -46,7 +47,7 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
       EXECUTE format('DROP POLICY IF EXISTS "zen_%I_owner_all" ON public.%I;', tbl, tbl);
       EXECUTE format(
-        'CREATE POLICY "zen_%I_owner_all" ON public.%I FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);',
+        'CREATE POLICY "zen_%I_owner_all" ON public.%I FOR ALL USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);',
         tbl, tbl
       );
     END IF;
@@ -58,8 +59,8 @@ DROP POLICY IF EXISTS "zen_profiles_owner_all" ON public.profiles;
 CREATE POLICY "zen_profiles_owner_all"
   ON public.profiles
   FOR ALL
-  USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id);
+  USING ((select auth.uid()) = id)
+  WITH CHECK ((select auth.uid()) = id);
 
 CREATE TABLE IF NOT EXISTS public.coop_rooms (
   room_code text PRIMARY KEY,
@@ -132,8 +133,8 @@ DROP POLICY IF EXISTS "zen_sla_endpoints_owner_all" ON public.sla_endpoints;
 CREATE POLICY "zen_sla_endpoints_owner_all"
   ON public.sla_endpoints
   FOR ALL
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 CREATE TABLE IF NOT EXISTS public.finance_goals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -158,8 +159,8 @@ DROP POLICY IF EXISTS "zen_finance_goals_owner_all" ON public.finance_goals;
 CREATE POLICY "zen_finance_goals_owner_all"
   ON public.finance_goals
   FOR ALL
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 CREATE TABLE IF NOT EXISTS public.parley_league_members (
   id text PRIMARY KEY,
@@ -199,3 +200,40 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.parley_league_members;
   END IF;
 END $$;
+
+-- ============================================================================
+-- OPTIMIZACIÓN ADITIVA: COLUMNAS FALTANTES, CENTRO NOTIFICACIONES E ÍNDICES
+-- (100% idempotente: no borra datos ni altera conexiones existentes)
+-- ============================================================================
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS app_settings jsonb DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS saved_presets jsonb DEFAULT '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.app_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  category text NOT NULL DEFAULT 'system',
+  title text NOT NULL,
+  body text,
+  module text DEFAULT 'dashboard-module',
+  is_read boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_app_notifications_updated_at ON public.app_notifications;
+CREATE TRIGGER trg_app_notifications_updated_at
+  BEFORE UPDATE ON public.app_notifications
+  FOR EACH ROW EXECUTE FUNCTION public.zen_set_updated_at();
+
+ALTER TABLE public.app_notifications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "zen_app_notifications_owner_all" ON public.app_notifications;
+CREATE POLICY "zen_app_notifications_owner_all"
+  ON public.app_notifications
+  FOR ALL
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+-- Índices compuestos para acelerar Delta Sync (updated_at) y consultas frecuentes
+DO $$ DECLARE tbl text; BEGIN FOREACH tbl IN ARRAY ARRAY[ 'finance_accounts', 'finance_transactions', 'finance_categories', 'finance_planned', 'finance_goals', 'todos', 'reminders', 'quick_links', 'custom_widgets', 'gaming_items', 'tech_snippets', 'push_subscriptions', 'sla_endpoints', 'app_notifications' ] LOOP IF EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = tbl ) THEN EXECUTE format( 'CREATE INDEX IF NOT EXISTS idx_\%I_user_updated ON public.\%I (user_id, updated_at DESC);', tbl, tbl ); END IF; END LOOP; END $$;
