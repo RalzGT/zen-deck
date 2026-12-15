@@ -20,6 +20,24 @@ const STATIC_ASSETS = [
   './logo.png'
 ];
 self.addEventListener('install', (event) => {
+  const reqUrl = new URL(event.request.url);
+  // 1. Nunca interceptar ni cachear tráfico de Supabase ni métodos distintos de GET
+  if (event.request.method !== 'GET' || reqUrl.hostname.includes('supabase.co')) {
+    return;
+  }
+  // 2. Network-First con respaldo offline para JSON dinámicos de parleys
+  if (reqUrl.pathname.endsWith('/data/parleys.json') || reqUrl.pathname.endsWith('/data/parleys_history.json')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open('zen-dynamic-data-v1').then((cache) => cache.put(event.request, clone));
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
